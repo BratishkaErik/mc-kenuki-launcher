@@ -1,0 +1,249 @@
+use crate::models::{game_dir, LauncherManifest, LauncherSession, ProgressEvent};
+use serde::Deserialize;
+use std::collections::HashSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use tauri::{AppHandle, Emitter};
+
+#[derive(Deserialize)]
+struct VersionProfile {
+    #[serde(rename = "mainClass")]
+    main_class: Option<String>,
+    #[serde(rename = "inheritsFrom")]
+    inherits_from: Option<String>,
+    libraries: Option<Vec<VersionLibrary>>,
+    arguments: Option<VersionArguments>,
+    #[serde(rename = "assetIndex")]
+    asset_index: Option<AssetIndexId>,
+}
+
+#[derive(Deserialize)]
+struct AssetIndexId {
+    id: String,
+}
+
+#[derive(Deserialize)]
+struct VersionLibrary {
+    downloads: Option<VersionLibDownloads>,
+    name: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct VersionLibDownloads {
+    artifact: Option<VersionLibArtifact>,
+}
+
+#[derive(Deserialize)]
+struct VersionLibArtifact {
+    path: String,
+}
+
+#[derive(Deserialize)]
+struct VersionArguments {
+    jvm: Option<Vec<serde_json::Value>>,
+    game: Option<Vec<serde_json::Value>>,
+}
+
+pub fn launch_game(
+    app: &AppHandle,
+    java_bin: &Path,
+    injector_jar: &Path,
+    manifest: &LauncherManifest,
+    session: &LauncherSession,
+    ram_mb: u32,
+) -> Result<(), String> {
+    let root = game_dir()?;
+    let neoforge_id = format!("neoforge-{}", manifest.neoforge_version);
+    let nf_profile = read_profile(&root, &neoforge_id)?;
+    let base_id = nf_profile
+        .inherits_from
+        .clone()
+        .unwrap_or_else(|| manifest.minecraft_version.clone());
+    let base_profile = read_profile(&root, &base_id)?;
+
+    let main_class = nf_profile
+        .main_class
+        .clone()
+        .or_else(|| base_profile.main_class.clone())
+        .ok_or_else(|| "Missing mainClass in version JSON".to_string())?;
+
+    let asset_index = base_profile
+        .asset_index
+        .as_ref()
+        .map(|a| a.id.clone())
+        .unwrap_or_else(|| "17".to_string());
+
+    let cp_sep = if cfg!(windows) { ";" } else { ":" };
+    let mut cp_entries = Vec::new();
+    let mut seen = HashSet::new();
+
+    collect_libraries(&root, &nf_profile, &mut cp_entries, &mut seen);
+    collect_libraries(&root, &base_profile, &mut cp_entries, &mut seen);
+
+    let client_jar = root
+        .join("versions")
+        .join(&base_id)
+        .join(format!("{base_id}.jar"));
+    if client_jar.exists() {
+        cp_entries.push(client_jar.to_string_lossy().into_owned());
+    }
+
+    let classpath = cp_entries.join(cp_sep);
+    let libraries_dir = root.join("libraries").to_string_lossy().into_owned();
+    let natives_dir = root.join("natives");
+    fs::create_dir_all(&natives_dir).map_err(|e| e.to_string())?;
+
+    let mut jvm_args = Vec::new();
+    jvm_args.push(format!(
+        "-javaagent:{}={}",
+        injector_jar.to_string_lossy(),
+        manifest.yggdrasil_url
+    ));
+    jvm_args.push("-Dauthlibinjector.noShowServerName".to_string());
+    jvm_args.push(format!("-Xmx{ram_mb}M"));
+    jvm_args.push("-Xms1024M".to_string());
+
+    if let Some(args) = nf_profile.arguments.as_ref().and_then(|a| a.jvm.as_ref()) {
+        for val in args {
+            if let Some(s) = val.as_str() {
+                jvm_args.push(substitute_vars(
+                    s,
+                    &root,
+                    &libraries_dir,
+                    &natives_dir,
+                    &classpath,
+                    &neoforge_id,
+                    cp_sep,
+                ));
+            }
+        }
+    } else {
+        jvm_args.push(format!("-Djava.library.path={}", natives_dir.to_string_lossy()));
+        jvm_args.push("-cp".to_string());
+        jvm_args.push(classpath.clone());
+    }
+
+    let mut game_args = Vec::new();
+    if let Some(args) = nf_profile.arguments.as_ref().and_then(|a| a.game.as_ref()) {
+        for val in args {
+            if let Some(s) = val.as_str() {
+                game_args.push(s.to_string());
+            }
+        }
+    }
+
+    game_args.extend([
+        "--username".to_string(),
+        session.username.clone(),
+        "--version".to_string(),
+        neoforge_id.clone(),
+        "--gameDir".to_string(),
+        root.to_string_lossy().into_owned(),
+        "--assetsDir".to_string(),
+        root.join("assets").to_string_lossy().into_owned(),
+        "--assetIndex".to_string(),
+        asset_index,
+        "--uuid".to_string(),
+        session.uuid.clone(),
+        "--accessToken".to_string(),
+        session.access_token.clone(),
+        "--userType".to_string(),
+        "mojang".to_string(),
+        "--versionType".to_string(),
+        "release".to_string(),
+        "--quickPlayMultiplayer".to_string(),
+        format!("{}:{}", manifest.server_host, manifest.server_port),
+    ]);
+
+    let _ = app.emit(
+        "launcher-progress",
+        ProgressEvent {
+            stage: "launch".to_string(),
+            message: "Запуск Minecraft…".to_string(),
+            percent: 95,
+        },
+    );
+
+    Command::new(java_bin)
+        .current_dir(&root)
+        .args(&jvm_args)
+        .arg(&main_class)
+        .args(&game_args)
+        .spawn()
+        .map_err(|e| format!("Failed to spawn Minecraft process: {e}"))?;
+
+    Ok(())
+}
+
+fn read_profile(root: &Path, id: &str) -> Result<VersionProfile, String> {
+    let path = root.join("versions").join(id).join(format!("{id}.json"));
+    let raw = fs::read_to_string(&path)
+        .map_err(|e| format!("Missing version JSON {}: {e}", path.display()))?;
+    serde_json::from_str(&raw).map_err(|e| e.to_string())
+}
+
+fn collect_libraries(
+    root: &Path,
+    profile: &VersionProfile,
+    out: &mut Vec<String>,
+    seen: &mut HashSet<String>,
+) {
+    let Some(libs) = profile.libraries.as_ref() else {
+        return;
+    };
+    for lib in libs {
+        let rel = lib
+            .downloads
+            .as_ref()
+            .and_then(|d| d.artifact.as_ref())
+            .map(|a| a.path.clone())
+            .or_else(|| lib.name.as_deref().and_then(maven_coords_to_path));
+
+        if let Some(rel_path) = rel {
+            let full: PathBuf = root.join("libraries").join(&rel_path);
+            if full.exists() {
+                let s = full.to_string_lossy().into_owned();
+                if seen.insert(s.clone()) {
+                    out.push(s);
+                }
+            }
+        }
+    }
+}
+
+fn maven_coords_to_path(coords: &str) -> Option<String> {
+    let parts: Vec<&str> = coords.split(':').collect();
+    if parts.len() < 3 {
+        return None;
+    }
+    let group = parts[0].replace('.', "/");
+    let artifact = parts[1];
+    let version = parts[2].split('@').next().unwrap_or(parts[2]);
+    let ext = coords.split('@').nth(1).unwrap_or("jar");
+    if parts.len() >= 4 {
+        let classifier = parts[3].split('@').next().unwrap_or(parts[3]);
+        Some(format!("{group}/{artifact}/{version}/{artifact}-{version}-{classifier}.{ext}"))
+    } else {
+        Some(format!("{group}/{artifact}/{version}/{artifact}-{version}.{ext}"))
+    }
+}
+
+fn substitute_vars(
+    raw: &str,
+    root: &Path,
+    libraries_dir: &str,
+    natives_dir: &Path,
+    classpath: &str,
+    version_name: &str,
+    cp_sep: &str,
+) -> String {
+    raw.replace("${library_directory}", libraries_dir)
+        .replace("${natives_directory}", &natives_dir.to_string_lossy())
+        .replace("${classpath}", classpath)
+        .replace("${classpath_separator}", cp_sep)
+        .replace("${version_name}", version_name)
+        .replace("${launcher_name}", "KenukiMC")
+        .replace("${launcher_version}", "0.1.0")
+        .replace("${game_directory}", &root.to_string_lossy())
+}
