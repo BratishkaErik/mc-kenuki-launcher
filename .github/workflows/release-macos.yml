@@ -91,10 +91,14 @@ jobs:
           gh release upload "$TAG" dist-macos/* --clobber
 
       - name: Mirror macOS assets to Forgejo Release (if FORGEJO_TOKEN is set)
-        if: ${{ secrets.FORGEJO_TOKEN != '' }}
         env:
           FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
           GITHUB_SERVER_URL: https://git.kenuki.dev
           GITHUB_REPOSITORY: KenukiMC/launcher
           INPUT_TAG: ${{ inputs.tag }}
-        run: node .forgejo/scripts/upload-release.mjs
+        run: |
+          if [ -z "$FORGEJO_TOKEN" ]; then
+            echo "FORGEJO_TOKEN not set; skipping Forgejo release mirror."
+            exit 0
+          fi
+          node .forgejo/scripts/upload-release.mjs
