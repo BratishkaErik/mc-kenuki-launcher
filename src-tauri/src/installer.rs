@@ -1,9 +1,15 @@
 use crate::models::{emit_progress, game_dir, ProgressEvent, SubTaskProgress};
 use serde::Deserialize;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tauri::AppHandle;
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
 
 fn emit_game_progress(
     app: &AppHandle,
@@ -89,6 +95,18 @@ struct VanillaLibrary {
 }
 
 #[derive(Deserialize)]
+struct AssetIndexFile {
+    objects: HashMap<String, AssetObjectEntry>,
+}
+
+#[derive(Deserialize)]
+struct AssetObjectEntry {
+    hash: String,
+    #[serde(default)]
+    size: u64,
+}
+
+#[derive(Deserialize)]
 struct LibraryDownloads {
     artifact: Option<LibraryArtifact>,
 }
@@ -113,6 +131,12 @@ pub async fn ensure_neoforge_installed(
         .join(format!("{neoforge_id}.json"));
 
     if neoforge_json.exists() {
+        let asset_index_id = read_asset_index_id(&root, mc_version).unwrap_or_else(|| "17".to_string());
+        let index_file = root.join("assets").join("indexes").join(format!("{asset_index_id}.json"));
+        if !index_file.exists() {
+            ensure_vanilla_base(app, &root, mc_version).await?;
+        }
+        ensure_assets(app, &root, &asset_index_id).await?;
         emit_game_progress(
             app,
             "neoforge",
@@ -124,7 +148,8 @@ pub async fn ensure_neoforge_installed(
         return Ok(());
     }
 
-    ensure_vanilla_base(app, &root, mc_version).await?;
+    let asset_index_id = ensure_vanilla_base(app, &root, mc_version).await?;
+    ensure_assets(app, &root, &asset_index_id).await?;
 
     emit_game_progress(
         app,
@@ -206,13 +231,28 @@ pub async fn ensure_neoforge_installed(
     Ok(())
 }
 
-async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> Result<(), String> {
+fn read_asset_index_id(root: &Path, mc_version: &str) -> Option<String> {
+    let version_json = root
+        .join("versions")
+        .join(mc_version)
+        .join(format!("{mc_version}.json"));
+    let raw = fs::read_to_string(version_json).ok()?;
+    let parsed: VanillaVersionJson = serde_json::from_str(&raw).ok()?;
+    Some(parsed.asset_index.id)
+}
+
+async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> Result<String, String> {
     let version_dir = root.join("versions").join(mc_version);
     let version_json_path = version_dir.join(format!("{mc_version}.json"));
     let client_jar_path = version_dir.join(format!("{mc_version}.jar"));
 
     if version_json_path.exists() && client_jar_path.exists() {
-        return Ok(());
+        if let Some(id) = read_asset_index_id(root, mc_version) {
+            let index_file = root.join("assets").join("indexes").join(format!("{id}.json"));
+            if index_file.exists() {
+                return Ok(id);
+            }
+        }
     }
 
     emit_game_progress(
@@ -307,6 +347,167 @@ async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> 
         );
         let target = libraries_dir.join(&artifact.path);
         download_to_path(&client, &artifact.url, &target).await?;
+    }
+
+    Ok(parsed.asset_index.id)
+}
+
+async fn ensure_assets(app: &AppHandle, root: &Path, asset_index_id: &str) -> Result<(), String> {
+    let index_file = root
+        .join("assets")
+        .join("indexes")
+        .join(format!("{asset_index_id}.json"));
+    let raw = fs::read_to_string(&index_file)
+        .map_err(|e| format!("Missing asset index {}: {e}", index_file.display()))?;
+    let parsed: AssetIndexFile =
+        serde_json::from_str(&raw).map_err(|e| format!("Invalid asset index JSON: {e}"))?;
+
+    let objects_dir = root.join("assets").join("objects");
+    let mut seen_hashes = HashSet::new();
+    let mut missing: Vec<(String, u64)> = Vec::new();
+    let mut total_bytes: u64 = 0;
+
+    for obj in parsed.objects.into_values() {
+        if obj.hash.len() < 2 || !seen_hashes.insert(obj.hash.clone()) {
+            continue;
+        }
+        let prefix = &obj.hash[..2];
+        let target = objects_dir.join(prefix).join(&obj.hash);
+        if !target.exists() {
+            total_bytes += obj.size;
+            missing.push((obj.hash, obj.size));
+        }
+    }
+
+    if missing.is_empty() {
+        return Ok(());
+    }
+
+    let total_count = missing.len();
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let sem = Arc::new(Semaphore::new(16));
+    let done_count = Arc::new(AtomicUsize::new(0));
+    let done_bytes = Arc::new(AtomicU64::new(0));
+    let started = Instant::now();
+    let last_emit = Arc::new(Mutex::new(Instant::now() - Duration::from_secs(1)));
+    let mut join_set = JoinSet::new();
+
+    emit_progress(
+        app,
+        ProgressEvent {
+            stage: "vanilla".to_string(),
+            message: format!("Загрузка текстур и звуков (0/{total_count})…"),
+            percent: 28,
+            bytes_done: Some(0),
+            bytes_total: Some(total_bytes),
+            speed_bps: None,
+            tasks: Some(vec![
+                SubTaskProgress {
+                    id: "java".to_string(),
+                    status: "done".to_string(),
+                    detail: "Готово".to_string(),
+                },
+                SubTaskProgress {
+                    id: "game".to_string(),
+                    status: "active".to_string(),
+                    detail: format!("0/{total_count}"),
+                },
+                SubTaskProgress {
+                    id: "mods".to_string(),
+                    status: "pending".to_string(),
+                    detail: "Ожидание".to_string(),
+                },
+                SubTaskProgress {
+                    id: "launch".to_string(),
+                    status: "pending".to_string(),
+                    detail: "Ожидание".to_string(),
+                },
+            ]),
+        },
+    );
+
+    for (hash, size) in missing {
+        let sem_cl = sem.clone();
+        let client_cl = client.clone();
+        let objects_cl = objects_dir.clone();
+        let done_count_cl = done_count.clone();
+        let done_bytes_cl = done_bytes.clone();
+        let last_emit_cl = last_emit.clone();
+        let app_cl = app.clone();
+
+        join_set.spawn(async move {
+            let _permit = sem_cl.acquire().await.map_err(|e| e.to_string())?;
+            let prefix = &hash[..2];
+            let target = objects_cl.join(prefix).join(&hash);
+            let url = format!("https://resources.download.minecraft.net/{prefix}/{hash}");
+            download_to_path(&client_cl, &url, &target).await?;
+
+            let dc = done_count_cl.fetch_add(1, Ordering::Relaxed) + 1;
+            let db = done_bytes_cl.fetch_add(size, Ordering::Relaxed) + size;
+
+            let should_emit = if dc == total_count {
+                true
+            } else if let Ok(mut guard) = last_emit_cl.lock() {
+                if guard.elapsed().as_millis() >= 150 {
+                    *guard = Instant::now();
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            };
+
+            if should_emit {
+                let elapsed = started.elapsed().as_secs_f64().max(0.15);
+                let speed = (db as f64 / elapsed) as u64;
+                let pct = 28 + (((dc * 12) / total_count.max(1)) as u8);
+                emit_progress(
+                    &app_cl,
+                    ProgressEvent {
+                        stage: "vanilla".to_string(),
+                        message: format!("Загрузка текстур и звуков ({dc}/{total_count})…"),
+                        percent: pct.min(40),
+                        bytes_done: Some(db.min(total_bytes.max(db))),
+                        bytes_total: Some(total_bytes.max(db)),
+                        speed_bps: Some(speed),
+                        tasks: Some(vec![
+                            SubTaskProgress {
+                                id: "java".to_string(),
+                                status: "done".to_string(),
+                                detail: "Готово".to_string(),
+                            },
+                            SubTaskProgress {
+                                id: "game".to_string(),
+                                status: "active".to_string(),
+                                detail: format!("{dc}/{total_count}"),
+                            },
+                            SubTaskProgress {
+                                id: "mods".to_string(),
+                                status: "pending".to_string(),
+                                detail: "Ожидание".to_string(),
+                            },
+                            SubTaskProgress {
+                                id: "launch".to_string(),
+                                status: "pending".to_string(),
+                                detail: "Ожидание".to_string(),
+                            },
+                        ]),
+                    },
+                );
+            }
+            Ok::<(), String>(())
+        });
+    }
+
+    while let Some(res) = join_set.join_next().await {
+        match res {
+            Ok(inner) => inner?,
+            Err(e) => return Err(format!("Asset download task failed: {e}")),
+        }
     }
 
     Ok(())
