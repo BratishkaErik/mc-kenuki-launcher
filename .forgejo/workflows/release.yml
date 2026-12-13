@@ -50,7 +50,7 @@ jobs:
   build-windows:
     runs-on: docker
     container:
-      image: node:22-bookworm
+      image: node:22-trixie
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -61,6 +61,9 @@ jobs:
           apt-get install -y --no-install-recommends \
             build-essential curl ca-certificates pkg-config \
             clang lld llvm nsis
+          if [ ! -f /usr/share/nsis/Include/Win/RestartManager.nsh ] && [ -f /usr/share/nsis/Include/Win/restartmanager.nsh ]; then
+            ln -s restartmanager.nsh /usr/share/nsis/Include/Win/RestartManager.nsh
+          fi
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --target x86_64-pc-windows-msvc
           export PATH="$HOME/.cargo/bin:$PATH"
           cargo install --locked cargo-xwin
