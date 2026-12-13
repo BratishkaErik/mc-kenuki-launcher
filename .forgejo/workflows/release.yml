@@ -32,6 +32,8 @@ jobs:
         run: npm ci
 
       - name: Build Tauri bundle (Linux x64)
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
         run: npx tauri build
 
       - name: Upload Linux assets to Forgejo Release
@@ -63,7 +65,7 @@ jobs:
         run: npm ci
 
       - name: Build Tauri bundle (Windows x64)
-        run: npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc
+        run: npx tauri build --bundles nsis --runner cargo-xwin --target x86_64-pc-windows-msvc
 
       - name: Upload Windows assets to Forgejo Release
         env:

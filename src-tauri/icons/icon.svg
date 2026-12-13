@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0d111a"/>
+      <stop offset="100%" stop-color="#07090e"/>
+    </linearGradient>
+    <linearGradient id="edgeGrad" x1="96" y1="76" x2="416" y2="436" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+    <linearGradient id="topFace" x1="256" y1="76" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="rightFace" x1="256" y1="256" x2="412" y2="346" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.10"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded dark squircle -->
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bgGrad)" stroke="#1e293b" stroke-width="6"/>
+
+  <!-- Isometric cube -->
+  <path d="M256 84L408 172V348L256 436L104 348V172L256 84Z" fill="#111520"/>
+  <path d="M256 84L408 172L256 260L104 172L256 84Z" fill="url(#topFace)"/>
+  <path d="M256 260V436L408 348V172L256 260Z" fill="url(#rightFace)"/>
+
+  <!-- Crisp geometric edges -->
+  <path d="M256 84L408 172V348L256 436L104 348V172L256 84Z" stroke="url(#edgeGrad)" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M256 260L104 172M256 260L408 172M256 260V436" stroke="url(#edgeGrad)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Minimalist center diamond accent -->
+  <path d="M256 226L286 244V276L256 294L226 276V244L256 226Z" fill="#090b10" stroke="#10b981" stroke-width="8" stroke-linejoin="round"/>
+</svg>
