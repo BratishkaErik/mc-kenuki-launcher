@@ -43,6 +43,8 @@ pub struct ManifestFileEntry {
     pub size: u64,
     pub url: String,
     pub required: bool,
+    #[serde(default)]
+    pub side: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
