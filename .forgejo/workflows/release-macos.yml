@@ -38,6 +38,11 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Sync version from tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: node .forgejo/scripts/sync-version.mjs
+
       - name: Build Tauri bundle (${{ matrix.name }})
         run: npx tauri build --target ${{ matrix.rust_target }}
 

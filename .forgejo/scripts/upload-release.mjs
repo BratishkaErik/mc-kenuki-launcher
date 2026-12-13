@@ -71,9 +71,11 @@ function collectBundles(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
+      if (entry.name.endsWith(".AppDir")) continue;
       collectBundles(fullPath, out);
     } else if (entry.isFile()) {
       const normalized = entry.name;
+      if (normalized.startsWith("linuxdeploy")) continue;
       if (allowedExtensions.some((ext) => normalized.endsWith(ext))) {
         out.push(fullPath);
       }
