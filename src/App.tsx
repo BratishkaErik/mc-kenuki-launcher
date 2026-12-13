@@ -105,6 +105,7 @@ export default function App() {
   const [session, setSession] = useState<LauncherSession | null>(null);
   const [settings, setSettings] = useState<LauncherSettings>(DEFAULT_SETTINGS);
   const [status, setStatus] = useState<ServerStatus | null>(null);
+  const [apiReachable, setApiReachable] = useState(false);
   const [statusChecking, setStatusChecking] = useState(false);
   const [hasOffline, setHasOffline] = useState(false);
   const [news, setNews] = useState<NewsItem[]>([]);
@@ -260,15 +261,27 @@ export default function App() {
   const fetchStatus = useCallback(async () => {
     setStatusChecking(true);
     try {
-      const res = await fetch("https://mc.kenuki.dev/api/server/status");
-      if (res.ok) {
-        const data: ServerStatus = await res.json();
+      let data: ServerStatus | null = null;
+      try {
+        data = await invoke<ServerStatus>("get_server_status");
+      } catch {
+        const res = await fetch("https://mc.kenuki.dev/api/server/status");
+        if (res.ok) {
+          data = (await res.json()) as ServerStatus;
+        }
+      }
+      if (data) {
         setStatus(data);
+        setApiReachable(true);
       } else {
         setStatus(null);
+        const reachable = await invoke<boolean>("check_api_reachable").catch(() => false);
+        setApiReachable(reachable);
       }
     } catch {
       setStatus(null);
+      const reachable = await invoke<boolean>("check_api_reachable").catch(() => false);
+      setApiReachable(reachable);
     } finally {
       setStatusChecking(false);
     }
@@ -290,13 +303,21 @@ export default function App() {
     }
 
     try {
-      const relRes = await fetch("https://mc.kenuki.dev/api/launcher/releases");
-      if (relRes.ok) {
-        const rel = await relRes.json();
+      let rel: unknown = null;
+      try {
+        rel = await invoke<unknown>("get_launcher_releases");
+      } catch {
+        const relRes = await fetch("https://mc.kenuki.dev/api/launcher/releases");
+        if (relRes.ok) {
+          rel = await relRes.json();
+        }
+      }
+      if (rel) {
+        const relObj = rel as Record<string, unknown>;
         const rawList = Array.isArray(rel)
           ? rel
-          : Array.isArray(rel?.releases)
-            ? rel.releases
+          : Array.isArray(relObj?.releases)
+            ? relObj.releases
             : rel
               ? [rel]
               : [];
@@ -366,6 +387,10 @@ export default function App() {
     void fetchStatus();
     void fetchNewsOrReleases();
 
+    const statusPollId = window.setInterval(() => {
+      void fetchStatus();
+    }, 30_000);
+
     const unlistenProgress = listen<ProgressEvent>("launcher-progress", (e) => {
       setProgress(e.payload);
     });
@@ -381,6 +406,7 @@ export default function App() {
     });
 
     return () => {
+      window.clearInterval(statusPollId);
       void unlistenProgress.then((u) => u());
       void unlistenExit.then((u) => u());
       void unlistenUpdate.then((u) => u());
@@ -474,6 +500,17 @@ export default function App() {
     setBusy(true);
     setError(null);
     setErrorDetailsOpen(false);
+    setProgress({
+      stage: "java",
+      message: t.preparingDownload,
+      percent: 2,
+      tasks: [
+        { id: "java", status: "active", detail: "Проверка" },
+        { id: "game", status: "pending", detail: t.statusPending },
+        { id: "mods", status: "pending", detail: t.statusPending },
+        { id: "launch", status: "pending", detail: t.statusPending },
+      ],
+    });
     try {
       await invoke("verify_game_files");
       setHasOffline(true);
@@ -938,10 +975,12 @@ export default function App() {
           <LaunchDock
             busy={effectiveBusy}
             serverOnline={Boolean(effectiveStatus?.online)}
+            apiReachable={apiReachable || Boolean(effectiveStatus)}
             hasOfflineClient={hasOffline || (import.meta.env.DEV && devScenario === "offline")}
             progress={effectiveProgress}
             labels={t}
             onPlay={(connect) => void handlePlay(connect)}
+            onInstallClient={() => void handleVerifyFiles()}
           />
         )}
       </div>

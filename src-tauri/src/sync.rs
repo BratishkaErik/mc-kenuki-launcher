@@ -7,11 +7,62 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::AppHandle;
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
+
+struct SyncProgressCtx {
+    app: AppHandle,
+    bytes_done: AtomicU64,
+    files_done: AtomicUsize,
+    total_bytes: u64,
+    total_files: usize,
+    started: Instant,
+    last_emit: Mutex<Instant>,
+}
+
+impl SyncProgressCtx {
+    fn emit(&self, current_file: &str, force: bool) {
+        if !force {
+            if let Ok(mut guard) = self.last_emit.lock() {
+                if guard.elapsed().as_millis() < 150 {
+                    return;
+                }
+                *guard = Instant::now();
+            }
+        }
+        let done_b = self.bytes_done.load(Ordering::Relaxed);
+        let done_f = self.files_done.load(Ordering::Relaxed);
+        let elapsed = self.started.elapsed().as_secs_f64().max(0.15);
+        let speed = (done_b as f64 / elapsed) as u64;
+        let pct = if self.total_bytes > 0 {
+            50 + ((done_b.min(self.total_bytes) * 42) / self.total_bytes) as u8
+        } else {
+            50 + (((done_f.min(self.total_files) * 42) / self.total_files.max(1)) as u8)
+        };
+        let label = current_file.rsplit('/').next().unwrap_or(current_file);
+        emit_progress(
+            &self.app,
+            ProgressEvent {
+                stage: "sync".to_string(),
+                message: format!("Загрузка {label}…"),
+                percent: pct.min(92),
+                bytes_done: Some(done_b.min(self.total_bytes.max(done_b))),
+                bytes_total: Some(self.total_bytes.max(done_b)),
+                speed_bps: Some(speed),
+                tasks: Some(build_tasks(
+                    "Готово",
+                    "Готово",
+                    &format!("{done_f} из {}", self.total_files),
+                    "Ожидание",
+                    "active",
+                )),
+            },
+        );
+    }
+}
 
 pub async fn fetch_manifest_with_fallback() -> Result<(LauncherManifest, bool), String> {
     let client = reqwest::Client::builder()
@@ -122,6 +173,8 @@ pub async fn sync_files(
         &injector_path,
         &manifest.authlib_injector_url,
         &manifest.authlib_injector_sha256,
+        None,
+        "authlib-injector.jar",
     )
     .await?;
 
@@ -143,10 +196,16 @@ pub async fn sync_files(
         }
     }
 
-    let bytes_done = Arc::new(AtomicU64::new(0));
-    let files_done = Arc::new(AtomicUsize::new(0));
+    let ctx = Arc::new(SyncProgressCtx {
+        app: app.clone(),
+        bytes_done: AtomicU64::new(0),
+        files_done: AtomicUsize::new(0),
+        total_bytes,
+        total_files,
+        started: Instant::now(),
+        last_emit: Mutex::new(Instant::now() - Duration::from_secs(1)),
+    });
     let sem = Arc::new(Semaphore::new(4));
-    let started = Instant::now();
     let mut join_set = JoinSet::new();
 
     for entry in &manifest.files {
@@ -160,42 +219,18 @@ pub async fn sync_files(
         let size = entry.size;
         let client_cl = client.clone();
         let sem_cl = sem.clone();
-        let bytes_cl = bytes_done.clone();
-        let files_cl = files_done.clone();
-        let app_cl = app.clone();
+        let ctx_cl = ctx.clone();
 
         join_set.spawn(async move {
             let _permit = sem_cl.acquire().await.map_err(|e| e.to_string())?;
-            ensure_file_sha256(&client_cl, &target, &url, &sha256).await?;
-            let done_b = bytes_cl.fetch_add(size, Ordering::Relaxed) + size;
-            let done_f = files_cl.fetch_add(1, Ordering::Relaxed) + 1;
-
-            let elapsed = started.elapsed().as_secs_f64().max(0.15);
-            let speed = (done_b as f64 / elapsed) as u64;
-            let pct = if total_bytes > 0 {
-                50 + ((done_b * 42) / total_bytes) as u8
-            } else {
-                50 + (((done_f * 42) / total_files.max(1)) as u8)
-            };
-
-            emit_progress(
-                &app_cl,
-                ProgressEvent {
-                    stage: "sync".to_string(),
-                    message: "Загрузка игры и модов".to_string(),
-                    percent: pct.min(92),
-                    bytes_done: Some(done_b),
-                    bytes_total: Some(total_bytes),
-                    speed_bps: Some(speed),
-                    tasks: Some(build_tasks(
-                        "Готово",
-                        "Готово",
-                        &format!("{done_f} из {total_files}"),
-                        "Ожидание",
-                        "active",
-                    )),
-                },
-            );
+            let downloaded =
+                ensure_file_sha256(&client_cl, &target, &url, &sha256, Some(&ctx_cl), &rel)
+                    .await?;
+            if !downloaded {
+                ctx_cl.bytes_done.fetch_add(size, Ordering::Relaxed);
+            }
+            ctx_cl.files_done.fetch_add(1, Ordering::Relaxed);
+            ctx_cl.emit(&rel, true);
             Ok::<(), String>(())
         });
     }
@@ -259,12 +294,14 @@ async fn ensure_file_sha256(
     target: &Path,
     url: &str,
     expected_sha256: &str,
-) -> Result<(), String> {
+    ctx: Option<&SyncProgressCtx>,
+    label: &str,
+) -> Result<bool, String> {
     if target.exists() {
         if let Ok(bytes) = fs::read(target) {
             let actual = hex::encode(Sha256::digest(&bytes));
             if actual.eq_ignore_ascii_case(expected_sha256) {
-                return Ok(());
+                return Ok(false);
             }
         }
         // Remove corrupted or outdated file before downloading fresh copy
@@ -275,16 +312,27 @@ async fn ensure_file_sha256(
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
 
-    let bytes = client
+    let mut resp = client
         .get(url)
         .send()
         .await
         .map_err(|e| format!("Download failed ({url}): {e}"))?
         .error_for_status()
-        .map_err(|e| format!("HTTP error ({url}): {e}"))?
-        .bytes()
+        .map_err(|e| format!("HTTP error ({url}): {e}"))?;
+
+    let capacity = resp.content_length().unwrap_or(65_536).min(32 * 1024 * 1024) as usize;
+    let mut bytes = Vec::with_capacity(capacity);
+    while let Some(chunk) = resp
+        .chunk()
         .await
-        .map_err(|e| format!("Read failed ({url}): {e}"))?;
+        .map_err(|e| format!("Read failed ({url}): {e}"))?
+    {
+        bytes.extend_from_slice(&chunk);
+        if let Some(progress) = ctx {
+            progress.bytes_done.fetch_add(chunk.len() as u64, Ordering::Relaxed);
+            progress.emit(label, false);
+        }
+    }
 
     let actual = hex::encode(Sha256::digest(&bytes));
     if !expected_sha256.is_empty() && !actual.eq_ignore_ascii_case(expected_sha256) {
@@ -294,7 +342,8 @@ async fn ensure_file_sha256(
         ));
     }
 
-    fs::write(target, &bytes).map_err(|e| e.to_string())
+    fs::write(target, &bytes).map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 fn cleanup_stale_files(

@@ -6,11 +6,15 @@ import { ProgressEvent } from "../types";
 interface LaunchDockProps {
   busy: boolean;
   serverOnline: boolean;
+  apiReachable: boolean;
   hasOfflineClient: boolean;
   progress: ProgressEvent | null;
   labels: {
     readyToPlay: string;
     readySub: string;
+    firstRunTitle: string;
+    firstRunSub: string;
+    installClient: string;
     offlineMode: string;
     offlineSub: string;
     offlineNoClient: string;
@@ -26,6 +30,7 @@ interface LaunchDockProps {
     statusPending: string;
   };
   onPlay: (connectToServer: boolean) => void;
+  onInstallClient: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -40,10 +45,12 @@ function formatSpeed(bps: number): string {
 export function LaunchDock({
   busy,
   serverOnline,
+  apiReachable,
   hasOfflineClient,
   progress,
   labels,
   onPlay,
+  onInstallClient,
 }: LaunchDockProps) {
   const [splitOpen, setSplitOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -65,7 +72,24 @@ export function LaunchDock({
   }, [busy]);
 
   const canPlayOfflineOnly = !serverOnline && hasOfflineClient;
-  const playDisabled = !serverOnline && !hasOfflineClient;
+  const canInstallFirstRun = !serverOnline && !hasOfflineClient && apiReachable;
+  const playDisabled = !serverOnline && !hasOfflineClient && !apiReachable;
+
+  const statusTitle = !hasOfflineClient && (serverOnline || apiReachable)
+    ? labels.firstRunTitle
+    : serverOnline
+      ? labels.readyToPlay
+      : hasOfflineClient
+        ? labels.offlineMode
+        : labels.offlineNoClient;
+
+  const statusSub = !hasOfflineClient && (serverOnline || apiReachable)
+    ? labels.firstRunSub
+    : serverOnline
+      ? labels.readySub
+      : hasOfflineClient
+        ? labels.offlineSub
+        : "";
 
   const taskLabelMap: Record<string, string> = {
     java: labels.taskJava,
@@ -99,14 +123,10 @@ export function LaunchDock({
           >
             <div className="flex flex-col gap-0.5">
               <span className="text-[13px] font-semibold text-[var(--text-primary)]">
-                {serverOnline
-                  ? labels.readyToPlay
-                  : hasOfflineClient
-                    ? labels.offlineMode
-                    : labels.offlineNoClient}
+                {statusTitle}
               </span>
               <span className="text-[12px] text-[var(--text-muted)]">
-                {serverOnline ? labels.readySub : hasOfflineClient ? labels.offlineSub : ""}
+                {statusSub}
               </span>
             </div>
 
@@ -121,13 +141,22 @@ export function LaunchDock({
                 <button
                   type="button"
                   disabled={playDisabled}
-                  onClick={() => onPlay(!canPlayOfflineOnly)}
+                  onClick={() => {
+                    if (canInstallFirstRun) onInstallClient();
+                    else onPlay(!canPlayOfflineOnly);
+                  }}
                   className={`cta-sheen group inline-flex items-center gap-2.5 px-5 py-2.5 text-[14px] font-bold transition-all duration-150 hover:bg-white/12 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 ${
                     serverOnline ? "" : "px-6"
                   }`}
                 >
                   <Play className="h-3.5 w-3.5 fill-current transition-transform duration-200 group-hover:translate-x-0.5" />
-                  <span>{canPlayOfflineOnly ? labels.playNoServer : labels.playKenuki}</span>
+                  <span>
+                    {canInstallFirstRun
+                      ? labels.installClient
+                      : canPlayOfflineOnly
+                        ? labels.playNoServer
+                        : labels.playKenuki}
+                  </span>
                 </button>
 
                 {serverOnline && (

@@ -1,9 +1,52 @@
-use crate::models::{emit_progress, game_dir, ProgressEvent};
+use crate::models::{emit_progress, game_dir, ProgressEvent, SubTaskProgress};
 use serde::Deserialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use tauri::AppHandle;
+
+fn emit_game_progress(
+    app: &AppHandle,
+    stage: &str,
+    message: impl Into<String>,
+    percent: u8,
+    game_status: &str,
+    game_detail: impl Into<String>,
+) {
+    emit_progress(
+        app,
+        ProgressEvent {
+            stage: stage.to_string(),
+            message: message.into(),
+            percent,
+            bytes_done: None,
+            bytes_total: None,
+            speed_bps: None,
+            tasks: Some(vec![
+                SubTaskProgress {
+                    id: "java".to_string(),
+                    status: "done".to_string(),
+                    detail: "Готово".to_string(),
+                },
+                SubTaskProgress {
+                    id: "game".to_string(),
+                    status: game_status.to_string(),
+                    detail: game_detail.into(),
+                },
+                SubTaskProgress {
+                    id: "mods".to_string(),
+                    status: "pending".to_string(),
+                    detail: "Ожидание".to_string(),
+                },
+                SubTaskProgress {
+                    id: "launch".to_string(),
+                    status: "pending".to_string(),
+                    detail: "Ожидание".to_string(),
+                },
+            ]),
+        },
+    );
+}
 
 #[derive(Deserialize)]
 struct VersionManifestV2 {
@@ -70,14 +113,26 @@ pub async fn ensure_neoforge_installed(
         .join(format!("{neoforge_id}.json"));
 
     if neoforge_json.exists() {
+        emit_game_progress(
+            app,
+            "neoforge",
+            format!("NeoForge {neoforge_version} готов"),
+            48,
+            "done",
+            "Готово",
+        );
         return Ok(());
     }
 
     ensure_vanilla_base(app, &root, mc_version).await?;
 
-    emit_progress(
+    emit_game_progress(
         app,
-        ProgressEvent::simple("neoforge", format!("Подготовка NeoForge {neoforge_version}…"), 42),
+        "neoforge",
+        format!("Загрузка установщика NeoForge {neoforge_version}…"),
+        41,
+        "active",
+        "NeoForge",
     );
 
     let profiles_file = root.join("launcher_profiles.json");
@@ -107,6 +162,15 @@ pub async fn ensure_neoforge_installed(
     let installer_owned = installer_jar.clone();
     let root_owned = root.clone();
 
+    emit_game_progress(
+        app,
+        "neoforge",
+        format!("Установка NeoForge {neoforge_version}…"),
+        45,
+        "active",
+        "Установка",
+    );
+
     let status = tokio::task::spawn_blocking(move || {
         let mut cmd = Command::new(&java_owned);
         cmd.arg("-jar")
@@ -130,6 +194,15 @@ pub async fn ensure_neoforge_installed(
         return Err(format!("NeoForge installer exited with code {status}"));
     }
 
+    emit_game_progress(
+        app,
+        "neoforge",
+        format!("NeoForge {neoforge_version} установлен"),
+        49,
+        "done",
+        "Готово",
+    );
+
     Ok(())
 }
 
@@ -142,9 +215,13 @@ async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> 
         return Ok(());
     }
 
-    emit_progress(
+    emit_game_progress(
         app,
-        ProgressEvent::simple("vanilla", format!("Загрузка Minecraft {mc_version}…"), 26),
+        "vanilla",
+        format!("Запрос манифеста Minecraft {mc_version}…"),
+        22,
+        "active",
+        "Манифест",
     );
 
     let client = reqwest::Client::new();
@@ -182,6 +259,14 @@ async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> 
     let parsed: VanillaVersionJson = serde_json::from_str(&raw_json).map_err(|e| e.to_string())?;
 
     if !client_jar_path.exists() {
+        emit_game_progress(
+            app,
+            "vanilla",
+            format!("Загрузка клиента Minecraft {mc_version}…"),
+            25,
+            "active",
+            "Клиент",
+        );
         download_to_path(&client, &parsed.downloads.client.url, &client_jar_path).await?;
     }
 
@@ -189,17 +274,39 @@ async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> 
     fs::create_dir_all(&indexes_dir).map_err(|e| e.to_string())?;
     let index_file = indexes_dir.join(format!("{}.json", parsed.asset_index.id));
     if !index_file.exists() {
+        emit_game_progress(
+            app,
+            "vanilla",
+            "Загрузка индекса ресурсов…",
+            27,
+            "active",
+            "Индекс",
+        );
         download_to_path(&client, &parsed.asset_index.url, &index_file).await?;
     }
 
     let libraries_dir = root.join("libraries");
-    for lib in parsed.libraries {
-        if let Some(artifact) = lib.downloads.and_then(|d| d.artifact) {
-            let target = libraries_dir.join(&artifact.path);
-            if !target.exists() {
-                download_to_path(&client, &artifact.url, &target).await?;
-            }
-        }
+    let missing_libs: Vec<LibraryArtifact> = parsed
+        .libraries
+        .into_iter()
+        .filter_map(|lib| lib.downloads.and_then(|d| d.artifact))
+        .filter(|artifact| !libraries_dir.join(&artifact.path).exists())
+        .collect();
+
+    let total_libs = missing_libs.len();
+    for (idx, artifact) in missing_libs.into_iter().enumerate() {
+        let done = idx + 1;
+        let pct = 28 + (((done * 12) / total_libs.max(1)) as u8);
+        emit_game_progress(
+            app,
+            "vanilla",
+            format!("Загрузка библиотек игры ({done}/{total_libs})…"),
+            pct.min(40),
+            "active",
+            format!("{done}/{total_libs}"),
+        );
+        let target = libraries_dir.join(&artifact.path);
+        download_to_path(&client, &artifact.url, &target).await?;
     }
 
     Ok(())

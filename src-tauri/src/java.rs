@@ -11,6 +11,39 @@ use zip::ZipArchive;
 pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
     let runtime_dir = data_dir()?.join("runtime").join("java21");
     if let Some(existing) = find_java_binary(&runtime_dir, false) {
+        emit_progress(
+            app,
+            ProgressEvent {
+                stage: "java".to_string(),
+                message: "Java 21 найдена".to_string(),
+                percent: 18,
+                bytes_done: None,
+                bytes_total: None,
+                speed_bps: None,
+                tasks: Some(vec![
+                    SubTaskProgress {
+                        id: "java".to_string(),
+                        status: "done".to_string(),
+                        detail: "Готово".to_string(),
+                    },
+                    SubTaskProgress {
+                        id: "game".to_string(),
+                        status: "active".to_string(),
+                        detail: "Проверка".to_string(),
+                    },
+                    SubTaskProgress {
+                        id: "mods".to_string(),
+                        status: "pending".to_string(),
+                        detail: "Ожидание".to_string(),
+                    },
+                    SubTaskProgress {
+                        id: "launch".to_string(),
+                        status: "pending".to_string(),
+                        detail: "Ожидание".to_string(),
+                    },
+                ]),
+            },
+        );
         return Ok(existing);
     }
 
@@ -127,7 +160,36 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
 
     emit_progress(
         app,
-        ProgressEvent::simple("java", "Распаковка Java 21…", 20),
+        ProgressEvent {
+            stage: "java".to_string(),
+            message: "Распаковка Java 21…".to_string(),
+            percent: 20,
+            bytes_done: None,
+            bytes_total: None,
+            speed_bps: None,
+            tasks: Some(vec![
+                SubTaskProgress {
+                    id: "java".to_string(),
+                    status: "active".to_string(),
+                    detail: "Распаковка".to_string(),
+                },
+                SubTaskProgress {
+                    id: "game".to_string(),
+                    status: "pending".to_string(),
+                    detail: "Ожидание".to_string(),
+                },
+                SubTaskProgress {
+                    id: "mods".to_string(),
+                    status: "pending".to_string(),
+                    detail: "Ожидание".to_string(),
+                },
+                SubTaskProgress {
+                    id: "launch".to_string(),
+                    status: "pending".to_string(),
+                    detail: "Ожидание".to_string(),
+                },
+            ]),
+        },
     );
 
     if runtime_dir.exists() {
@@ -151,8 +213,44 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
     .await
     .map_err(|e| e.to_string())??;
 
-    find_java_binary(&runtime_dir, false)
-        .ok_or_else(|| "Java 21 binary not found after extraction".to_string())
+    let java_bin = find_java_binary(&runtime_dir, false)
+        .ok_or_else(|| "Java 21 binary not found after extraction".to_string())?;
+
+    emit_progress(
+        app,
+        ProgressEvent {
+            stage: "java".to_string(),
+            message: "Java 21 установлена".to_string(),
+            percent: 21,
+            bytes_done: None,
+            bytes_total: None,
+            speed_bps: None,
+            tasks: Some(vec![
+                SubTaskProgress {
+                    id: "java".to_string(),
+                    status: "done".to_string(),
+                    detail: "Готово".to_string(),
+                },
+                SubTaskProgress {
+                    id: "game".to_string(),
+                    status: "active".to_string(),
+                    detail: "Проверка".to_string(),
+                },
+                SubTaskProgress {
+                    id: "mods".to_string(),
+                    status: "pending".to_string(),
+                    detail: "Ожидание".to_string(),
+                },
+                SubTaskProgress {
+                    id: "launch".to_string(),
+                    status: "pending".to_string(),
+                    detail: "Ожидание".to_string(),
+                },
+            ]),
+        },
+    );
+
+    Ok(java_bin)
 }
 
 pub fn resolve_gui_java(java_bin: &Path) -> PathBuf {

@@ -6,12 +6,14 @@ mod models;
 mod sync;
 
 use models::{
-    clear_taskbar_progress, data_dir, game_dir, load_config, save_config, set_taskbar_error,
-    LauncherSession, LauncherSettingsDto,
+    clear_taskbar_progress, data_dir, emit_progress, game_dir, load_config, save_config,
+    set_taskbar_error, LauncherSession, LauncherSettingsDto, ProgressEvent, SubTaskProgress,
+    API_BASE_URL,
 };
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::process::Command;
+use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager};
@@ -81,6 +83,60 @@ fn has_offline_client() -> bool {
 }
 
 #[tauri::command]
+async fn get_server_status() -> Result<serde_json::Value, String> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(8))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = client
+        .get(format!("{API_BASE_URL}/server/status"))
+        .send()
+        .await
+        .map_err(|e| format!("Status request failed: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("Status HTTP error: {e}"))?;
+    resp.json::<serde_json::Value>()
+        .await
+        .map_err(|e| format!("Invalid status JSON: {e}"))
+}
+
+#[tauri::command]
+async fn get_launcher_releases() -> Result<serde_json::Value, String> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = client
+        .get(format!("{API_BASE_URL}/launcher/releases"))
+        .send()
+        .await
+        .map_err(|e| format!("Releases request failed: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("Releases HTTP error: {e}"))?;
+    resp.json::<serde_json::Value>()
+        .await
+        .map_err(|e| format!("Invalid releases JSON: {e}"))
+}
+
+#[tauri::command]
+async fn check_api_reachable() -> bool {
+    let Ok(client) = reqwest::Client::builder()
+        .timeout(Duration::from_secs(6))
+        .build()
+    else {
+        return false;
+    };
+    match client
+        .get(format!("{API_BASE_URL}/launcher/manifest"))
+        .send()
+        .await
+    {
+        Ok(resp) => resp.status().is_success(),
+        Err(_) => false,
+    }
+}
+
+#[tauri::command]
 async fn login_with_sso(app: AppHandle) -> Result<LauncherSession, String> {
     auth::login_with_sso(&app).await
 }
@@ -95,6 +151,40 @@ fn open_game_dir(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 async fn verify_game_files(app: AppHandle) -> Result<(), String> {
+    emit_progress(
+        &app,
+        ProgressEvent {
+            stage: "java".to_string(),
+            message: "Подготовка к загрузке Java 21 и файлов…".to_string(),
+            percent: 2,
+            bytes_done: None,
+            bytes_total: None,
+            speed_bps: None,
+            tasks: Some(vec![
+                SubTaskProgress {
+                    id: "java".to_string(),
+                    status: "active".to_string(),
+                    detail: "Проверка".to_string(),
+                },
+                SubTaskProgress {
+                    id: "game".to_string(),
+                    status: "pending".to_string(),
+                    detail: "Ожидание".to_string(),
+                },
+                SubTaskProgress {
+                    id: "mods".to_string(),
+                    status: "pending".to_string(),
+                    detail: "Ожидание".to_string(),
+                },
+                SubTaskProgress {
+                    id: "launch".to_string(),
+                    status: "pending".to_string(),
+                    detail: "Ожидание".to_string(),
+                },
+            ]),
+        },
+    );
+
     let res = async {
         let java_bin = java::ensure_java21(&app).await?;
         let (manifest, online) = sync::fetch_manifest_with_fallback().await?;
@@ -114,6 +204,39 @@ async fn verify_game_files(app: AppHandle) -> Result<(), String> {
 
     match res {
         Ok(()) => {
+            emit_progress(
+                &app,
+                ProgressEvent {
+                    stage: "verify".to_string(),
+                    message: "Все файлы проверены и готовы".to_string(),
+                    percent: 100,
+                    bytes_done: None,
+                    bytes_total: None,
+                    speed_bps: None,
+                    tasks: Some(vec![
+                        SubTaskProgress {
+                            id: "java".to_string(),
+                            status: "done".to_string(),
+                            detail: "Готово".to_string(),
+                        },
+                        SubTaskProgress {
+                            id: "game".to_string(),
+                            status: "done".to_string(),
+                            detail: "Готово".to_string(),
+                        },
+                        SubTaskProgress {
+                            id: "mods".to_string(),
+                            status: "done".to_string(),
+                            detail: "Готово".to_string(),
+                        },
+                        SubTaskProgress {
+                            id: "launch".to_string(),
+                            status: "done".to_string(),
+                            detail: "Готово".to_string(),
+                        },
+                    ]),
+                },
+            );
             clear_taskbar_progress(&app);
             Ok(())
         }
@@ -307,6 +430,9 @@ pub fn run() {
             get_settings,
             save_settings,
             has_offline_client,
+            get_server_status,
+            get_launcher_releases,
+            check_api_reachable,
             login_with_sso,
             open_game_dir,
             verify_game_files,
