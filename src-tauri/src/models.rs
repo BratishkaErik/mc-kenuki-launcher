@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use tauri::window::{ProgressBarState, ProgressBarStatus};
+use tauri::{AppHandle, Emitter, Manager};
 
 pub const KEYCLOAK_ISSUER: &str = "https://sso.kenuki.dev/realms/minecraft";
 pub const KEYCLOAK_CLIENT_ID: &str = "mc-launcher";
@@ -18,11 +20,35 @@ pub struct LauncherSession {
     pub expires_at: String,
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn default_auto() -> String {
+    "auto".to_string()
+}
+
+fn default_ram() -> u32 {
+    4096
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LauncherConfig {
+    #[serde(default = "default_ram")]
     pub ram_mb: u32,
+    #[serde(default)]
     pub session: Option<LauncherSession>,
+    #[serde(default = "default_true")]
+    pub minimize_to_tray: bool,
+    #[serde(default = "default_auto")]
+    pub theme_mode: String,
+    #[serde(default = "default_auto")]
+    pub palette_mode: String,
+    #[serde(default = "default_auto")]
+    pub language: String,
+    #[serde(default)]
+    pub last_launched_at: Option<String>,
 }
 
 impl Default for LauncherConfig {
@@ -30,8 +56,25 @@ impl Default for LauncherConfig {
         Self {
             ram_mb: 4096,
             session: None,
+            minimize_to_tray: true,
+            theme_mode: "auto".to_string(),
+            palette_mode: "auto".to_string(),
+            language: "auto".to_string(),
+            last_launched_at: None,
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LauncherSettingsDto {
+    pub ram_mb: u32,
+    pub minimize_to_tray: bool,
+    pub theme_mode: String,
+    pub palette_mode: String,
+    pub language: String,
+    pub last_launched_at: Option<String>,
+    pub game_dir: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -64,10 +107,66 @@ pub struct LauncherManifest {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubTaskProgress {
+    pub id: String,
+    pub status: String, // "pending" | "active" | "done"
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProgressEvent {
     pub stage: String,
     pub message: String,
     pub percent: u8,
+    pub bytes_done: Option<u64>,
+    pub bytes_total: Option<u64>,
+    pub speed_bps: Option<u64>,
+    pub tasks: Option<Vec<SubTaskProgress>>,
+}
+
+impl ProgressEvent {
+    pub fn simple(stage: &str, message: impl Into<String>, percent: u8) -> Self {
+        Self {
+            stage: stage.to_string(),
+            message: message.into(),
+            percent,
+            bytes_done: None,
+            bytes_total: None,
+            speed_bps: None,
+            tasks: None,
+        }
+    }
+}
+
+pub fn emit_progress(app: &AppHandle, event: ProgressEvent) {
+    let pct = event.percent.min(100) as u64;
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_progress_bar(ProgressBarState {
+            status: Some(ProgressBarStatus::Normal),
+            progress: Some(pct),
+        });
+    }
+    let _ = app.emit("launcher-progress", event);
+}
+
+pub fn set_taskbar_error(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_progress_bar(ProgressBarState {
+            status: Some(ProgressBarStatus::Error),
+            progress: Some(100),
+        });
+    }
+}
+
+pub fn clear_taskbar_progress(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_progress_bar(ProgressBarState {
+            status: Some(ProgressBarStatus::None),
+            progress: None,
+        });
+    }
 }
 
 pub fn data_dir() -> Result<PathBuf, String> {
@@ -99,4 +198,16 @@ pub fn save_config(cfg: &LauncherConfig) -> Result<(), String> {
     let file = data_dir()?.join("config.json");
     let json = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
     std::fs::write(file, json).map_err(|e| e.to_string())
+}
+
+pub fn save_cached_manifest(manifest: &LauncherManifest) -> Result<(), String> {
+    let file = data_dir()?.join("cached-manifest.json");
+    let json = serde_json::to_string(manifest).map_err(|e| e.to_string())?;
+    std::fs::write(file, json).map_err(|e| e.to_string())
+}
+
+pub fn load_cached_manifest() -> Option<LauncherManifest> {
+    let file = data_dir().ok()?.join("cached-manifest.json");
+    let raw = std::fs::read_to_string(file).ok()?;
+    serde_json::from_str(&raw).ok()
 }

@@ -110,7 +110,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf rpm clang mold
+            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf clang mold
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -156,10 +156,10 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist-artifacts
-          find src-tauri/target -maxdepth 6 -type f \
-            \( -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" -o -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.app.tar.gz" \) \
+          find src-tauri/target -maxdepth 7 -type f \
+            -path "*/release/bundle/*" \
+            \( -name "*.AppImage" -o -name "*-setup.exe" -o -name "*.dmg" \) \
             ! -name "linuxdeploy*" \
-            ! -path "*/debug/*" \
             ! -path "*/*.AppDir/*" \
             -exec cp {} dist-artifacts/ \;
           ls -la dist-artifacts
@@ -185,11 +185,31 @@ jobs:
 
       - name: Normalize filenames and generate SHA256SUMS.txt
         shell: bash
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
+          VER="${TAG#v}"
           mkdir -p release-assets
           for f in all-artifacts/*; do
-            base="$(basename "$f" | tr ' ' '-')"
-            cp "$f" "release-assets/$base"
+            base="$(basename "$f")"
+            case "$base" in
+              *-setup.exe)
+                out="KenukiMC-Launcher-${VER}-windows-x64-setup.exe"
+                ;;
+              *.AppImage)
+                out="KenukiMC-Launcher-${VER}-linux-x64.AppImage"
+                ;;
+              *aarch64*.dmg|*arm64*.dmg)
+                out="KenukiMC-Launcher-${VER}-macos-arm64.dmg"
+                ;;
+              *.dmg)
+                out="KenukiMC-Launcher-${VER}-macos-x64.dmg"
+                ;;
+              *)
+                out="$(echo "$base" | tr ' ' '-')"
+                ;;
+            esac
+            cp "$f" "release-assets/$out"
           done
           (cd release-assets && sha256sum * > SHA256SUMS.txt)
           ls -la release-assets

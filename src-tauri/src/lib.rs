@@ -5,8 +5,16 @@ mod launch;
 mod models;
 mod sync;
 
-use models::{game_dir, load_config, save_config, LauncherSession};
-use tauri::AppHandle;
+use models::{
+    clear_taskbar_progress, data_dir, game_dir, load_config, save_config, set_taskbar_error,
+    LauncherSession, LauncherSettingsDto,
+};
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::process::Command;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_opener::OpenerExt;
 
 #[tauri::command]
@@ -34,6 +42,45 @@ fn save_ram_mb(ram_mb: u32) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn get_settings() -> LauncherSettingsDto {
+    let cfg = load_config();
+    let dir = game_dir()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    LauncherSettingsDto {
+        ram_mb: cfg.ram_mb,
+        minimize_to_tray: cfg.minimize_to_tray,
+        theme_mode: cfg.theme_mode,
+        palette_mode: cfg.palette_mode,
+        language: cfg.language,
+        last_launched_at: cfg.last_launched_at,
+        game_dir: dir,
+    }
+}
+
+#[tauri::command]
+fn save_settings(
+    ram_mb: u32,
+    minimize_to_tray: bool,
+    theme_mode: String,
+    palette_mode: String,
+    language: String,
+) -> Result<(), String> {
+    let mut cfg = load_config();
+    cfg.ram_mb = ram_mb.clamp(2048, 32768);
+    cfg.minimize_to_tray = minimize_to_tray;
+    cfg.theme_mode = theme_mode;
+    cfg.palette_mode = palette_mode;
+    cfg.language = language;
+    save_config(&cfg)
+}
+
+#[tauri::command]
+fn has_offline_client() -> bool {
+    sync::has_offline_client()
+}
+
+#[tauri::command]
 async fn login_with_sso(app: AppHandle) -> Result<LauncherSession, String> {
     auth::login_with_sso(&app).await
 }
@@ -47,36 +94,224 @@ fn open_game_dir(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn sync_and_launch(app: AppHandle, ram_mb: u32) -> Result<(), String> {
-    let session = load_config()
+async fn verify_game_files(app: AppHandle) -> Result<(), String> {
+    let res = async {
+        let java_bin = java::ensure_java21(&app).await?;
+        let (manifest, online) = sync::fetch_manifest_with_fallback().await?;
+        if online {
+            installer::ensure_neoforge_installed(
+                &app,
+                &java_bin,
+                &manifest.minecraft_version,
+                &manifest.neoforge_version,
+            )
+            .await?;
+        }
+        sync::sync_files(&app, &manifest, online).await?;
+        Ok::<(), String>(())
+    }
+    .await;
+
+    match res {
+        Ok(()) => {
+            clear_taskbar_progress(&app);
+            Ok(())
+        }
+        Err(e) => {
+            set_taskbar_error(&app);
+            Err(e)
+        }
+    }
+}
+
+#[tauri::command]
+async fn sync_and_launch(
+    app: AppHandle,
+    ram_mb: u32,
+    connect_to_server: Option<bool>,
+    last_launched_at: Option<String>,
+) -> Result<(), String> {
+    let cfg = load_config();
+    let session = cfg
         .session
+        .clone()
         .ok_or_else(|| "Not logged in".to_string())?;
 
-    let java_bin = java::ensure_java21(&app).await?;
-    let manifest = sync::fetch_manifest().await?;
-    installer::ensure_neoforge_installed(
-        &app,
-        &java_bin,
-        &manifest.minecraft_version,
-        &manifest.neoforge_version,
-    )
-    .await?;
-    let injector_jar = sync::sync_files(&app, &manifest).await?;
-    launch::launch_game(&app, &java_bin, &injector_jar, &manifest, &session, ram_mb)
+    let should_connect = connect_to_server.unwrap_or(true);
+
+    let res = async {
+        let java_bin = java::ensure_java21(&app).await?;
+        let (manifest, online) = sync::fetch_manifest_with_fallback().await?;
+        if online {
+            installer::ensure_neoforge_installed(
+                &app,
+                &java_bin,
+                &manifest.minecraft_version,
+                &manifest.neoforge_version,
+            )
+            .await?;
+        }
+        let injector_jar = sync::sync_files(&app, &manifest, online).await?;
+
+        let mut next_cfg = load_config();
+        if let Some(ts) = last_launched_at {
+            next_cfg.last_launched_at = Some(ts);
+            let _ = save_config(&next_cfg);
+        }
+
+        launch::launch_game(
+            &app,
+            &java_bin,
+            &injector_jar,
+            &manifest,
+            &session,
+            ram_mb,
+            should_connect && online,
+        )?;
+
+        if cfg.minimize_to_tray {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.hide();
+            }
+        }
+        Ok::<(), String>(())
+    }
+    .await;
+
+    if let Err(e) = res {
+        set_taskbar_error(&app);
+        return Err(e);
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+async fn download_and_run_update(
+    app: AppHandle,
+    url: String,
+    sha256: Option<String>,
+    filename: String,
+) -> Result<(), String> {
+    let updates_dir = data_dir()?.join("updates");
+    fs::create_dir_all(&updates_dir).map_err(|e| e.to_string())?;
+    let safe_name = std::path::Path::new(&filename)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("KenukiMC-Launcher-update.exe");
+    let target = updates_dir.join(safe_name);
+
+    let mut resp = reqwest::Client::new()
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("Update download failed: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("Update server error: {e}"))?;
+
+    let total = resp.content_length().unwrap_or(0);
+    let mut buf = Vec::with_capacity(total as usize);
+    let mut last_pct: u8 = 0;
+
+    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+        buf.extend_from_slice(&chunk);
+        if total > 0 {
+            let pct = ((buf.len() as u64 * 100) / total).min(99) as u8;
+            if pct != last_pct {
+                last_pct = pct;
+                let _ = app.emit("launcher-update-progress", pct);
+            }
+        }
+    }
+
+    if let Some(expected) = sha256.filter(|s| !s.trim().is_empty()) {
+        let actual = hex::encode(Sha256::digest(&buf));
+        if !actual.eq_ignore_ascii_case(expected.trim()) {
+            return Err("Update checksum mismatch".to_string());
+        }
+    }
+
+    fs::write(&target, &buf).map_err(|e| e.to_string())?;
+    let _ = app.emit("launcher-update-progress", 100u8);
+
+    #[cfg(windows)]
+    {
+        Command::new(&target)
+            .spawn()
+            .map_err(|e| format!("Failed to start installer: {e}"))?;
+        let app_cl = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(350));
+            app_cl.exit(0);
+        });
+    }
+
+    #[cfg(not(windows))]
+    {
+        app.opener()
+            .open_path(target.to_string_lossy().as_ref(), None::<&str>)
+            .map_err(|e| e.to_string())?;
+    }
+
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let show_item = MenuItem::with_id(app, "show", "Открыть KenukiMC", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "Выйти", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+
+            let mut builder = TrayIconBuilder::new()
+                .menu(&menu)
+                .tooltip("KenukiMC Launcher")
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => {
+                        if let Some(w) = app.get_webview_window("main") {
+                            let _ = w.show();
+                            let _ = w.set_focus();
+                        }
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        if let Some(w) = tray.app_handle().get_webview_window("main") {
+                            let _ = w.show();
+                            let _ = w.set_focus();
+                        }
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon().cloned() {
+                builder = builder.icon(icon);
+            }
+            let _ = builder.build(app)?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             get_saved_session,
             logout_session,
             get_ram_mb,
             save_ram_mb,
+            get_settings,
+            save_settings,
+            has_offline_client,
             login_with_sso,
             open_game_dir,
-            sync_and_launch
+            verify_game_files,
+            sync_and_launch,
+            download_and_run_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

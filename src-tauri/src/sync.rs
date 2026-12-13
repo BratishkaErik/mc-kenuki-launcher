@@ -1,37 +1,122 @@
-use crate::models::{game_dir, LauncherManifest, ProgressEvent, API_BASE_URL};
+use crate::models::{
+    emit_progress, game_dir, load_cached_manifest, save_cached_manifest, LauncherManifest,
+    ProgressEvent, SubTaskProgress, API_BASE_URL,
+};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Emitter};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tauri::AppHandle;
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
 
-pub async fn fetch_manifest() -> Result<LauncherManifest, String> {
-    reqwest::Client::new()
+pub async fn fetch_manifest_with_fallback() -> Result<(LauncherManifest, bool), String> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    match client
         .get(format!("{API_BASE_URL}/launcher/manifest"))
         .send()
         .await
-        .map_err(|e| format!("Failed to fetch manifest: {e}"))?
-        .error_for_status()
-        .map_err(|e| format!("Manifest endpoint error: {e}"))?
-        .json()
-        .await
-        .map_err(|e| format!("Invalid manifest JSON: {e}"))
+    {
+        Ok(resp) => match resp.error_for_status() {
+            Ok(ok_resp) => {
+                let manifest: LauncherManifest = ok_resp
+                    .json()
+                    .await
+                    .map_err(|e| format!("Invalid manifest JSON: {e}"))?;
+                let _ = save_cached_manifest(&manifest);
+                Ok((manifest, true))
+            }
+            Err(e) => fallback_manifest(format!("Manifest endpoint error: {e}")),
+        },
+        Err(e) => fallback_manifest(format!("Failed to fetch manifest: {e}")),
+    }
 }
 
-pub async fn sync_files(app: &AppHandle, manifest: &LauncherManifest) -> Result<PathBuf, String> {
-    let root = game_dir()?;
-    let client = reqwest::Client::new();
+fn fallback_manifest(err: String) -> Result<(LauncherManifest, bool), String> {
+    if let Some(cached) = load_cached_manifest() {
+        Ok((cached, false))
+    } else {
+        Err(err)
+    }
+}
 
-    let _ = app.emit(
-        "launcher-progress",
+pub fn has_offline_client() -> bool {
+    let Some(manifest) = load_cached_manifest() else {
+        return false;
+    };
+    let Ok(root) = game_dir() else {
+        return false;
+    };
+    let injector_ok = root.join("authlib-injector.jar").exists();
+    let neoforge_id = format!("neoforge-{}", manifest.neoforge_version);
+    let nf_json = root
+        .join("versions")
+        .join(&neoforge_id)
+        .join(format!("{neoforge_id}.json"));
+    injector_ok && nf_json.exists()
+}
+
+pub async fn sync_files(
+    app: &AppHandle,
+    manifest: &LauncherManifest,
+    online: bool,
+) -> Result<PathBuf, String> {
+    let root = game_dir()?;
+    let injector_path = root.join("authlib-injector.jar");
+
+    if !online {
+        if !injector_path.exists() {
+            return Err("Нет связи с сервером и отсутствует локальный клиент".to_string());
+        }
+        emit_progress(
+            app,
+            ProgressEvent {
+                stage: "verify".to_string(),
+                message: "Проверка локальных файлов…".to_string(),
+                percent: 90,
+                bytes_done: None,
+                bytes_total: None,
+                speed_bps: None,
+                tasks: Some(build_tasks("Готово", "Готово", "Локально", "Ожидание", "done")),
+            },
+        );
+        return Ok(injector_path);
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let total_bytes: u64 = manifest.files.iter().map(|f| f.size).sum();
+    let total_files = manifest.files.len();
+
+    emit_progress(
+        app,
         ProgressEvent {
             stage: "sync".to_string(),
-            message: "Проверка authlib-injector и модов…".to_string(),
-            percent: 55,
+            message: "Проверка файлов игры и модов…".to_string(),
+            percent: 50,
+            bytes_done: Some(0),
+            bytes_total: Some(total_bytes),
+            speed_bps: None,
+            tasks: Some(build_tasks(
+                "Готово",
+                "Готово",
+                &format!("0 из {total_files}"),
+                "Ожидание",
+                "active",
+            )),
         },
     );
 
-    let injector_path = root.join("authlib-injector.jar");
     ensure_file_sha256(
         &client,
         &injector_path,
@@ -58,26 +143,115 @@ pub async fn sync_files(app: &AppHandle, manifest: &LauncherManifest) -> Result<
         }
     }
 
-    let total = manifest.files.len().max(1);
-    for (idx, entry) in manifest.files.iter().enumerate() {
+    let bytes_done = Arc::new(AtomicU64::new(0));
+    let files_done = Arc::new(AtomicUsize::new(0));
+    let sem = Arc::new(Semaphore::new(4));
+    let started = Instant::now();
+    let mut join_set = JoinSet::new();
+
+    for entry in &manifest.files {
         let rel = entry.path.replace('\\', "/");
         if rel.contains("..") || rel.starts_with('/') {
             return Err(format!("Unsafe manifest path: {rel}"));
         }
         let target = root.join(&rel);
-        let pct = 60 + (((idx + 1) * 30) / total) as u8;
-        let _ = app.emit(
-            "launcher-progress",
-            ProgressEvent {
-                stage: "sync".to_string(),
-                message: format!("Синхронизация {rel} ({}/{})", idx + 1, manifest.files.len()),
-                percent: pct,
-            },
-        );
-        ensure_file_sha256(&client, &target, &entry.url, &entry.sha256).await?;
+        let url = entry.url.clone();
+        let sha256 = entry.sha256.clone();
+        let size = entry.size;
+        let client_cl = client.clone();
+        let sem_cl = sem.clone();
+        let bytes_cl = bytes_done.clone();
+        let files_cl = files_done.clone();
+        let app_cl = app.clone();
+
+        join_set.spawn(async move {
+            let _permit = sem_cl.acquire().await.map_err(|e| e.to_string())?;
+            ensure_file_sha256(&client_cl, &target, &url, &sha256).await?;
+            let done_b = bytes_cl.fetch_add(size, Ordering::Relaxed) + size;
+            let done_f = files_cl.fetch_add(1, Ordering::Relaxed) + 1;
+
+            let elapsed = started.elapsed().as_secs_f64().max(0.15);
+            let speed = (done_b as f64 / elapsed) as u64;
+            let pct = if total_bytes > 0 {
+                50 + ((done_b * 42) / total_bytes) as u8
+            } else {
+                50 + (((done_f * 42) / total_files.max(1)) as u8)
+            };
+
+            emit_progress(
+                &app_cl,
+                ProgressEvent {
+                    stage: "sync".to_string(),
+                    message: "Загрузка игры и модов".to_string(),
+                    percent: pct.min(92),
+                    bytes_done: Some(done_b),
+                    bytes_total: Some(total_bytes),
+                    speed_bps: Some(speed),
+                    tasks: Some(build_tasks(
+                        "Готово",
+                        "Готово",
+                        &format!("{done_f} из {total_files}"),
+                        "Ожидание",
+                        "active",
+                    )),
+                },
+            );
+            Ok::<(), String>(())
+        });
     }
 
+    while let Some(res) = join_set.join_next().await {
+        match res {
+            Ok(inner) => inner?,
+            Err(e) => return Err(format!("Sync task failed: {e}")),
+        }
+    }
+
+    emit_progress(
+        app,
+        ProgressEvent {
+            stage: "verify".to_string(),
+            message: "Проверка и распаковка файлов…".to_string(),
+            percent: 94,
+            bytes_done: Some(total_bytes),
+            bytes_total: Some(total_bytes),
+            speed_bps: None,
+            tasks: Some(build_tasks("Готово", "Готово", "Готово", "Подготовка", "done")),
+        },
+    );
+
     Ok(injector_path)
+}
+
+fn build_tasks(
+    java_detail: &str,
+    game_detail: &str,
+    mods_detail: &str,
+    launch_detail: &str,
+    mods_status: &str,
+) -> Vec<SubTaskProgress> {
+    vec![
+        SubTaskProgress {
+            id: "java".to_string(),
+            status: "done".to_string(),
+            detail: java_detail.to_string(),
+        },
+        SubTaskProgress {
+            id: "game".to_string(),
+            status: "done".to_string(),
+            detail: game_detail.to_string(),
+        },
+        SubTaskProgress {
+            id: "mods".to_string(),
+            status: mods_status.to_string(),
+            detail: mods_detail.to_string(),
+        },
+        SubTaskProgress {
+            id: "launch".to_string(),
+            status: "pending".to_string(),
+            detail: launch_detail.to_string(),
+        },
+    ]
 }
 
 async fn ensure_file_sha256(
@@ -93,6 +267,8 @@ async fn ensure_file_sha256(
                 return Ok(());
             }
         }
+        // Remove corrupted or outdated file before downloading fresh copy
+        let _ = fs::remove_file(target);
     }
 
     if let Some(parent) = target.parent() {

@@ -1,9 +1,9 @@
-use crate::models::{game_dir, ProgressEvent};
+use crate::models::{emit_progress, game_dir, ProgressEvent};
 use serde::Deserialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
 #[derive(Deserialize)]
 struct VersionManifestV2 {
@@ -75,13 +75,9 @@ pub async fn ensure_neoforge_installed(
 
     ensure_vanilla_base(app, &root, mc_version).await?;
 
-    let _ = app.emit(
-        "launcher-progress",
-        ProgressEvent {
-            stage: "neoforge".to_string(),
-            message: format!("Установка NeoForge {neoforge_version}…"),
-            percent: 40,
-        },
+    emit_progress(
+        app,
+        ProgressEvent::simple("neoforge", format!("Подготовка NeoForge {neoforge_version}…"), 42),
     );
 
     let profiles_file = root.join("launcher_profiles.json");
@@ -112,12 +108,17 @@ pub async fn ensure_neoforge_installed(
     let root_owned = root.clone();
 
     let status = tokio::task::spawn_blocking(move || {
-        Command::new(&java_owned)
-            .arg("-jar")
+        let mut cmd = Command::new(&java_owned);
+        cmd.arg("-jar")
             .arg(&installer_owned)
             .arg("--installClient")
-            .arg(&root_owned)
-            .status()
+            .arg(&root_owned);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+        }
+        cmd.status()
             .map_err(|e| format!("Failed to run NeoForge installer: {e}"))
     })
     .await
@@ -141,13 +142,9 @@ async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> 
         return Ok(());
     }
 
-    let _ = app.emit(
-        "launcher-progress",
-        ProgressEvent {
-            stage: "vanilla".to_string(),
-            message: format!("Загрузка Minecraft {mc_version}…"),
-            percent: 25,
-        },
+    emit_progress(
+        app,
+        ProgressEvent::simple("vanilla", format!("Загрузка Minecraft {mc_version}…"), 26),
     );
 
     let client = reqwest::Client::new();

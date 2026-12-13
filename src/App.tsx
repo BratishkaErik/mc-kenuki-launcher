@@ -1,128 +1,503 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { AlertCircle, RefreshCw } from "lucide-react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { Atmosphere } from "./components/Atmosphere";
 import {
-  CheckCircle2,
-  FolderOpen,
-  LogIn,
-  LogOut,
-  Play,
-  RefreshCw,
-  Settings,
-  SlidersHorizontal,
-} from "lucide-react";
+  DEV_CHANNEL_NAME,
+  DevScenario,
+  DevSimulatorWindow,
+} from "./components/DevSimulator";
+import { LaunchDock } from "./components/LaunchDock";
+import { LoginView } from "./components/LoginView";
+import { SettingsView } from "./components/SettingsView";
+import { SkinHead } from "./components/SkinHead";
+import { Titlebar } from "./components/Titlebar";
+import { COPY, LangCode, resolveLanguage } from "./i18n";
+import {
+  LauncherSession,
+  LauncherSettings,
+  LauncherUpdateInfo,
+  NewsItem,
+  ProgressEvent,
+  ServerStatus,
+} from "./types";
 
-interface LauncherSession {
-  accessToken: string;
-  uuid: string;
-  dashedUuid: string;
-  username: string;
-  skinUrl: string | null;
-  skinModel: string;
-  capeUrl: string | null;
-  expiresAt: string;
+const DEFAULT_SETTINGS: LauncherSettings = {
+  ramMb: 4096,
+  minimizeToTray: true,
+  themeMode: "auto",
+  paletteMode: "auto",
+  language: "auto",
+  lastLaunchedAt: null,
+  gameDir: "",
+};
+
+function resolveThemeByClock(mode: LauncherSettings["themeMode"]): "dark" | "light" {
+  if (mode === "dark" || mode === "light") return mode;
+  const h = new Date().getHours();
+  return h >= 7 && h < 17 ? "light" : "dark";
 }
 
-interface ProgressEvent {
-  stage: string;
-  message: string;
-  percent: number;
+function resolvePaletteByClock(
+  mode: LauncherSettings["paletteMode"]
+): "emerald" | "amber" | "amethyst" {
+  if (mode === "emerald" || mode === "amber" || mode === "amethyst") return mode;
+  const h = new Date().getHours();
+  if (h >= 17 && h < 21) return "amber";
+  if (h >= 21 || h < 6) return "amethyst";
+  return "emerald";
 }
 
-interface ServerStatus {
-  online: boolean;
-  playersOnline: number;
-  maxPlayers: number;
-  tps: number;
-  minecraftVersion: string;
-  loaderVersion: string;
+function formatDateShort(iso: string, lang: LangCode): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString(lang === "ru" ? "ru-RU" : "en-US", {
+    day: "numeric",
+    month: "short",
+  });
+}
+
+function formatLastLaunch(iso: string | null, lang: LangCode, neverText: string): string {
+  if (!iso) return neverText;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(lang === "ru" ? "ru-RU" : "en-US", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function parseCalVer(ver: string): number[] {
+  return ver
+    .replace(/^v/i, "")
+    .split(".")
+    .map((p) => parseInt(p, 10) || 0);
+}
+
+function isNewerVersion(remote: string, current: string): boolean {
+  const a = parseCalVer(remote);
+  const b = parseCalVer(current);
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const va = a[i] ?? 0;
+    const vb = b[i] ?? 0;
+    if (va > vb) return true;
+    if (va < vb) return false;
+  }
+  return false;
+}
+
+function detectPlatform(): string {
+  const ua = navigator.userAgent.toLowerCase();
+  if (ua.includes("win")) return "windows";
+  if (ua.includes("mac")) return "macos";
+  return "linux";
 }
 
 export default function App() {
   const [session, setSession] = useState<LauncherSession | null>(null);
+  const [settings, setSettings] = useState<LauncherSettings>(DEFAULT_SETTINGS);
   const [status, setStatus] = useState<ServerStatus | null>(null);
-  const [ramMb, setRamMb] = useState<number>(4096);
-  const [busy, setBusy] = useState<boolean>(false);
-  const [progress, setProgress] = useState<ProgressEvent>({
-    stage: "idle",
-    message: "Готов к запуску",
-    percent: 0,
-  });
+  const [statusChecking, setStatusChecking] = useState(false);
+  const [hasOffline, setHasOffline] = useState(false);
+  const [news, setNews] = useState<NewsItem[]>([]);
+  const [appVersion, setAppVersion] = useState("2026.12.0");
+  const [availableUpdate, setAvailableUpdate] = useState<LauncherUpdateInfo | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<number | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<ProgressEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [errorDetailsOpen, setErrorDetailsOpen] = useState(false);
+  const [clockTick, setClockTick] = useState(0);
+  const [parallax, setParallax] = useState({ x: 0, y: 0 });
+  const [devScenario, setDevScenario] = useState<DevScenario>("real");
+  const loginCancelledRef = useRef(false);
+  const isDevWindow =
+    import.meta.env.DEV &&
+    typeof window !== "undefined" &&
+    window.location.search.includes("dev=1");
+  const isSettingsWindow =
+    typeof window !== "undefined" && window.location.search.includes("settings=1");
+
+  const lang = useMemo(() => resolveLanguage(settings.language), [settings.language]);
+  const t = COPY[lang];
+
+  const activeTheme = useMemo(
+    () => resolveThemeByClock(settings.themeMode),
+    [settings.themeMode, clockTick]
+  );
+  const activePalette = useMemo(
+    () => resolvePaletteByClock(settings.paletteMode),
+    [settings.paletteMode, clockTick]
+  );
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = activeTheme;
+    document.documentElement.dataset.palette = activePalette;
+  }, [activeTheme, activePalette]);
+
+  useEffect(() => {
+    const id = setInterval(() => setClockTick((n) => n + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const openDevWindow = useCallback(async () => {
+    if (!import.meta.env.DEV) return;
+    try {
+      const existing = await WebviewWindow.getByLabel("dev-simulator");
+      if (existing) {
+        await existing.setFocus();
+        return;
+      }
+      new WebviewWindow("dev-simulator", {
+        url: "/?dev=1",
+        title: "KenukiMC Dev Simulator",
+        width: 340,
+        height: 430,
+        resizable: false,
+        alwaysOnTop: true,
+      });
+    } catch {
+      // Ignore outside Tauri
+    }
+  }, []);
+
+  const openSettingsWindow = useCallback(async () => {
+    setShowSettings(false);
+    try {
+      const existing = await WebviewWindow.getByLabel("settings-window");
+      if (existing) {
+        await existing.setFocus();
+        return;
+      }
+      new WebviewWindow("settings-window", {
+        url: "/?settings=1",
+        title: "KenukiMC Settings",
+        width: 560,
+        height: 470,
+        resizable: false,
+        maximizable: false,
+      });
+    } catch {
+      // Ignore outside Tauri
+    }
+  }, []);
+
+  useEffect(() => {
+    const ch = new BroadcastChannel("kenuki-settings-sync");
+    ch.onmessage = (e: MessageEvent<{ settings?: LauncherSettings }>) => {
+      if (e.data?.settings) {
+        setSettings(e.data.settings);
+      }
+    };
+    return () => ch.close();
+  }, []);
+
+  useEffect(() => {
+    if (!import.meta.env.DEV || isDevWindow) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.code === "KeyD") {
+        e.preventDefault();
+        void openDevWindow();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    const ch = new BroadcastChannel(DEV_CHANNEL_NAME);
+    ch.onmessage = (e: MessageEvent<{ scenario?: DevScenario }>) => {
+      if (e.data?.scenario) {
+        setDevScenario(e.data.scenario);
+        setShowSettings(false);
+      }
+    };
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      ch.close();
+    };
+  }, [isDevWindow, openDevWindow]);
+
+  useEffect(() => {
+    const onContextMenu = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (import.meta.env.DEV && e.shiftKey) return;
+      e.preventDefault();
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && (e.code === "KeyP" || e.code === "KeyF")) {
+        e.preventDefault();
+      }
+      if (!import.meta.env.DEV && (e.code === "F5" || (mod && e.code === "KeyR"))) {
+        e.preventDefault();
+      }
+    };
+
+    const onDragStart = (e: DragEvent) => {
+      e.preventDefault();
+    };
+
+    window.addEventListener("contextmenu", onContextMenu);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("dragstart", onDragStart);
+    return () => {
+      window.removeEventListener("contextmenu", onContextMenu);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("dragstart", onDragStart);
+    };
+  }, []);
+
+  const fetchStatus = useCallback(async () => {
+    setStatusChecking(true);
+    try {
+      const res = await fetch("https://mc.kenuki.dev/api/server/status");
+      if (res.ok) {
+        const data: ServerStatus = await res.json();
+        setStatus(data);
+      } else {
+        setStatus(null);
+      }
+    } catch {
+      setStatus(null);
+    } finally {
+      setStatusChecking(false);
+    }
+  }, []);
+
+  const fetchNewsOrReleases = useCallback(async () => {
+    try {
+      const res = await fetch("https://mc.kenuki.dev/api/news?limit=5");
+      if (res.ok) {
+        const data = await res.json();
+        const items: NewsItem[] = Array.isArray(data?.items) ? data.items : [];
+        if (items.length > 0) {
+          setNews(items);
+          return;
+        }
+      }
+    } catch {
+      // Fallback to releases below
+    }
+
+    try {
+      const relRes = await fetch("https://mc.kenuki.dev/api/launcher/releases");
+      if (relRes.ok) {
+        const rel = await relRes.json();
+        const rawList = Array.isArray(rel)
+          ? rel
+          : Array.isArray(rel?.releases)
+            ? rel.releases
+            : rel
+              ? [rel]
+              : [];
+        const seen = new Set<string>();
+        const mapped: NewsItem[] = [];
+        for (const r of rawList as Record<string, unknown>[]) {
+          const ver = String(r.version ?? r.tag ?? r.tagName ?? "").trim();
+          if (!ver || seen.has(ver)) continue;
+          seen.add(ver);
+          mapped.push({
+            id: ver,
+            title: `KenukiMC Launcher ${ver}`,
+            summary:
+              typeof r.notes === "string" && r.notes.trim()
+                ? r.notes.trim().slice(0, 140)
+                : typeof r.body === "string" && r.body.trim()
+                  ? r.body.trim().slice(0, 140)
+                  : "Обновление лаунчера и стабильности клиента.",
+            publishedAt: String(r.publishedAt ?? r.createdAt ?? new Date().toISOString()),
+            url: typeof r.releaseUrl === "string" ? r.releaseUrl : null,
+          });
+          if (mapped.length >= 4) break;
+        }
+        if (mapped.length > 0) setNews(mapped);
+
+        // Check if any asset matches current platform and has newer CalVer
+        const currentVer = await getVersion().catch(() => "2026.12.0");
+        const osName = detectPlatform();
+        for (const r of rawList as Record<string, unknown>[]) {
+          const ver = String(r.version ?? r.tag ?? "").trim();
+          const plat = String(r.platform ?? "").toLowerCase();
+          const url = typeof r.url === "string" ? r.url : "";
+          const filename = String(r.filename ?? `KenukiMC-Launcher-${ver}.exe`);
+          if (ver && url && (!plat || plat === osName) && isNewerVersion(ver, currentVer)) {
+            setAvailableUpdate({
+              version: ver,
+              filename,
+              url,
+              sha256: typeof r.sha256 === "string" ? r.sha256 : null,
+            });
+            break;
+          }
+        }
+      }
+    } catch {
+      // Leave empty if offline
+    }
+  }, []);
 
   useEffect(() => {
     invoke<LauncherSession | null>("get_saved_session")
       .then((saved) => setSession(saved))
       .catch(() => {});
 
-    invoke<number>("get_ram_mb")
-      .then((mb) => setRamMb(mb))
+    invoke<LauncherSettings>("get_settings")
+      .then((cfg) => setSettings(cfg))
       .catch(() => {});
 
-    fetch("https://mc.kenuki.dev/api/server/status")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data) setStatus(data);
-      })
+    invoke<boolean>("has_offline_client")
+      .then((ok) => setHasOffline(ok))
       .catch(() => {});
 
-    const unlistenPromise = listen<ProgressEvent>("launcher-progress", (e) => {
+    getVersion()
+      .then((v) => setAppVersion(v))
+      .catch(() => {});
+
+    void fetchStatus();
+    void fetchNewsOrReleases();
+
+    const unlistenProgress = listen<ProgressEvent>("launcher-progress", (e) => {
       setProgress(e.payload);
     });
 
+    const unlistenExit = listen<number>("launcher-game-exited", (e) => {
+      if (e.payload !== 0) {
+        setError(t.gameCrashed(e.payload));
+      }
+    });
+
+    const unlistenUpdate = listen<number>("launcher-update-progress", (e) => {
+      setUpdateProgress(e.payload);
+    });
+
     return () => {
-      void unlistenPromise.then((unlisten) => unlisten());
+      void unlistenProgress.then((u) => u());
+      void unlistenExit.then((u) => u());
+      void unlistenUpdate.then((u) => u());
     };
-  }, []);
+  }, [fetchStatus, fetchNewsOrReleases, t]);
+
+  const updateSettings = (patch: Partial<LauncherSettings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      void invoke("save_settings", {
+        ramMb: next.ramMb,
+        minimizeToTray: next.minimizeToTray,
+        themeMode: next.themeMode,
+        paletteMode: next.paletteMode,
+        language: next.language,
+      });
+      try {
+        const ch = new BroadcastChannel("kenuki-settings-sync");
+        ch.postMessage({ settings: next });
+        ch.close();
+      } catch {
+        // Ignore if unavailable
+      }
+      return next;
+    });
+  };
 
   const handleLogin = async () => {
+    loginCancelledRef.current = false;
     setBusy(true);
     setError(null);
-    setProgress({
-      stage: "auth",
-      message: "Ожидание авторизации в браузере…",
-      percent: 15,
-    });
     try {
       const nextSession = await invoke<LauncherSession>("login_with_sso");
+      if (loginCancelledRef.current) return;
       setSession(nextSession);
-      setProgress({
-        stage: "idle",
-        message: `Вы вошли как ${nextSession.username}`,
-        percent: 100,
-      });
     } catch (err) {
-      setError(String(err));
-      setProgress({ stage: "idle", message: "Ошибка входа", percent: 0 });
+      if (!loginCancelledRef.current) {
+        setError(String(err));
+      }
     } finally {
       setBusy(false);
     }
   };
 
+  const handleCancelLogin = () => {
+    loginCancelledRef.current = true;
+    setBusy(false);
+  };
+
   const handleLogout = async () => {
     await invoke("logout_session");
     setSession(null);
-    setProgress({ stage: "idle", message: "Вы вышли из аккаунта", percent: 0 });
+    setShowSettings(false);
+    setError(null);
   };
 
-  const handlePlay = async () => {
+  const handlePlay = async (connectToServer: boolean) => {
     if (!session) return;
     setBusy(true);
     setError(null);
+    setErrorDetailsOpen(false);
+    setProgress({
+      stage: "java",
+      message: t.readyToPlay,
+      percent: 2,
+    });
+    const nowIso = new Date().toISOString();
     try {
-      await invoke("save_ram_mb", { ramMb });
-      await invoke("sync_and_launch", { ramMb });
+      await invoke("sync_and_launch", {
+        ramMb: settings.ramMb,
+        connectToServer,
+        lastLaunchedAt: nowIso,
+      });
+      setSettings((prev) => ({ ...prev, lastLaunchedAt: nowIso }));
+      setHasOffline(true);
       setProgress({
-        stage: "running",
-        message: "Minecraft запущен",
+        stage: "launch",
+        message: t.launchStarted,
         percent: 100,
       });
     } catch (err) {
       setError(String(err));
-      setProgress({ stage: "idle", message: "Ошибка запуска", percent: 0 });
     } finally {
       setBusy(false);
+      setProgress(null);
+    }
+  };
+
+  const handleVerifyFiles = async () => {
+    setShowSettings(false);
+    setBusy(true);
+    setError(null);
+    setErrorDetailsOpen(false);
+    try {
+      await invoke("verify_game_files");
+      setHasOffline(true);
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    if (!availableUpdate) return;
+    setUpdateProgress(0);
+    setError(null);
+    try {
+      await invoke("download_and_run_update", {
+        url: availableUpdate.url,
+        sha256: availableUpdate.sha256 ?? null,
+        filename: availableUpdate.filename,
+      });
+    } catch (err) {
+      setUpdateProgress(null);
+      setError(String(err));
     }
   };
 
@@ -134,182 +509,442 @@ export default function App() {
     }
   };
 
+  const effectiveSession: LauncherSession | null = useMemo(() => {
+    if (!import.meta.env.DEV || devScenario === "real") return session;
+    if (devScenario === "login") return null;
+    return (
+      session ?? {
+        accessToken: "dev",
+        uuid: "00000000000000000000000000000001",
+        dashedUuid: "00000000-0000-0000-0000-000000000001",
+        username: "Bratishka",
+        skinUrl: null,
+        skinModel: "classic",
+        capeUrl: null,
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      }
+    );
+  }, [session, devScenario]);
+
+  const effectiveStatus: ServerStatus | null = useMemo(() => {
+    if (!import.meta.env.DEV || devScenario === "real") return status;
+    if (devScenario === "offline") return null;
+    const countMap: Partial<Record<DevScenario, number>> = {
+      login: 4,
+      main_0: 0,
+      main_4: 4,
+      main_14: 14,
+      downloading: 4,
+      error: 4,
+      update: 4,
+    };
+    const count = countMap[devScenario] ?? 4;
+    const mockNames = [
+      "Kenuki", "thejustrusik", "AlexCraft", "Mila", "Danya", "Stas",
+      "Max", "Kira", "Leo", "Nika", "Vlad", "Tim", "Oleg", "Mira",
+    ];
+    return {
+      online: true,
+      playersOnline: count,
+      maxPlayers: 100,
+      tps: 20.0,
+      minecraftVersion: status?.minecraftVersion ?? "1.21.1",
+      loaderVersion: status?.loaderVersion ?? "21.1.209",
+      players: mockNames.slice(0, count).map((name, idx) => ({
+        uuid: `00000000-0000-0000-0000-${String(idx + 1).padStart(12, "0")}`,
+        username: name,
+      })),
+    };
+  }, [status, devScenario]);
+
+  const effectiveBusy =
+    import.meta.env.DEV && devScenario === "downloading" ? true : busy;
+
+  const effectiveProgress: ProgressEvent | null =
+    import.meta.env.DEV && devScenario === "downloading"
+      ? {
+          stage: "sync",
+          message: "Загрузка игры и модов",
+          percent: 64,
+          bytesDone: 142 * 1024 * 1024,
+          bytesTotal: 380 * 1024 * 1024,
+          speedBps: 18.4 * 1024 * 1024,
+          tasks: [
+            { id: "java", status: "done", detail: "Готово" },
+            { id: "game", status: "active", detail: "78%" },
+            { id: "mods", status: "active", detail: "24 из 40" },
+            { id: "launch", status: "pending", detail: "Ожидание" },
+          ],
+        }
+      : progress;
+
+  const effectiveError =
+    import.meta.env.DEV && devScenario === "error"
+      ? "SHA-256 mismatch for authlib-injector.jar: expected bab07152..., got 3bc9ebdc..."
+      : error;
+
+  const effectiveUpdate: LauncherUpdateInfo | null =
+    import.meta.env.DEV && devScenario === "update"
+      ? {
+          version: "v2026.12.9",
+          filename: "KenukiMC-Launcher-2026.12.9-setup.exe",
+          url: "https://mc.kenuki.dev/download",
+          sha256: null,
+        }
+      : availableUpdate;
+
+  const currentScreen: "login" | "main" | "settings" = !effectiveSession
+    ? "login"
+    : showSettings
+      ? "settings"
+      : "main";
+
+  const players = effectiveStatus?.players ?? [];
+  const totalOnline = effectiveStatus?.playersOnline ?? 0;
+  const isIntegrityError = effectiveError ? /sha-256|mismatch|corrupt/i.test(effectiveError) : false;
+
+  if (isDevWindow) {
+    return <DevSimulatorWindow onOpenSettingsWindow={() => void openSettingsWindow()} />;
+  }
+
+  if (isSettingsWindow) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <SettingsView
+          settings={settings}
+          session={effectiveSession}
+          appVersion={appVersion}
+          busy={effectiveBusy}
+          lang={lang}
+          labels={t}
+          isStandalone
+          onBack={() => {}}
+          onUpdate={updateSettings}
+          onOpenGameDir={() => void handleOpenGameDir()}
+          onVerifyFiles={() => void handleVerifyFiles()}
+          onOpenDevSimulator={import.meta.env.DEV ? () => void openDevWindow() : undefined}
+        />
+      </MotionConfig>
+    );
+  }
+
   return (
-    <div className="flex min-h-screen flex-col justify-between p-6">
-      {/* Header */}
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/15 font-bold text-emerald-300">
-            K
-          </div>
-          <div>
-            <h1 className="text-lg font-bold tracking-tight text-white">
-              KenukiMC Launcher
-            </h1>
-            <p className="text-xs text-slate-400">
-              NeoForge {status?.loaderVersion || "21.1.209"} · Minecraft{" "}
-              {status?.minecraftVersion || "1.21.1"}
-            </p>
-          </div>
-        </div>
+    <MotionConfig reducedMotion="user">
+      <div
+        className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--win-bg)] text-[var(--text-primary)]"
+        onMouseMove={(e) => {
+          const x = (e.clientX / window.innerWidth - 0.5) * -8;
+          const y = (e.clientY / window.innerHeight - 0.5) * -6;
+          setParallax({ x, y });
+        }}
+        onMouseLeave={() => setParallax({ x: 0, y: 0 })}
+      >
+        <Atmosphere
+          theme={activeTheme}
+          dimPanorama={currentScreen !== "main"}
+          parallaxOffset={parallax}
+        />
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void handleOpenGameDir()}
-            title="Открыть папку игры"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#111520] text-slate-300 transition-colors hover:border-white/25 hover:text-white"
-          >
-            <FolderOpen className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowSettings((prev) => !prev)}
-            title="Настройки"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#111520] text-slate-300 transition-colors hover:border-white/25 hover:text-white"
-          >
-            <Settings className="h-4 w-4" />
-          </button>
-        </div>
-      </header>
+        <Titlebar
+          session={effectiveSession}
+          screen={currentScreen}
+          lang={lang}
+          availableUpdate={effectiveUpdate}
+          updateProgress={updateProgress}
+          labels={{
+            profileOnSite: t.profileOnSite,
+            signOut: t.signOut,
+            updateAvailable: t.updateAvailable,
+            updateInstall: t.updateInstall,
+            updateDownloading: t.updateDownloading,
+          }}
+          onToggleSettings={(popOut) => {
+            if (popOut) void openSettingsWindow();
+            else setShowSettings((prev) => !prev);
+          }}
+          onLogout={() => void handleLogout()}
+          onChangeLang={(code) => updateSettings({ language: code })}
+          onInstallUpdate={() => void handleInstallUpdate()}
+        />
 
-      {/* Main Stage */}
-      <main className="my-6 flex flex-1 flex-col justify-center gap-5">
-        {/* Server Status Strip */}
-        <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#111520]/90 px-4 py-3 text-sm">
-          <div className="flex items-center gap-2.5">
-            <span
-              className={`h-2.5 w-2.5 rounded-full ${
-                status?.online ? "bg-emerald-400" : "bg-slate-500"
-              }`}
-            />
-            <span className="font-medium text-white">mc.kenuki.dev</span>
-          </div>
-          <div className="text-xs tabular-nums text-slate-400">
-            {status?.online
-              ? `${status.playersOnline} / ${status.maxPlayers} игроков · ${status.tps.toFixed(1)} TPS`
-              : "Статус недоступен"}
-          </div>
-        </div>
+        <main className="relative z-10 flex min-h-0 flex-1 flex-col px-6 pb-4 pt-1.5">
+          <AnimatePresence mode="wait">
+            {currentScreen === "login" && (
+              <LoginView
+                key="login"
+                busy={effectiveBusy}
+                status={effectiveStatus}
+                error={effectiveError}
+                labels={t}
+                onLogin={() => void handleLogin()}
+                onCancel={handleCancelLogin}
+              />
+            )}
 
-        {/* Account Card */}
-        <section className="rounded-2xl border border-white/10 bg-[#111520]/90 p-5">
-          {session ? (
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-lg font-bold text-emerald-300">
-                  {session.username.slice(0, 2).toUpperCase()}
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-base font-bold text-white">
-                      {session.username}
-                    </span>
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            {currentScreen === "settings" && (
+              <SettingsView
+                key="settings"
+                settings={settings}
+                session={effectiveSession}
+                appVersion={appVersion}
+                busy={effectiveBusy}
+                lang={lang}
+                labels={t}
+                onBack={() => setShowSettings(false)}
+                onPopOut={() => void openSettingsWindow()}
+                onUpdate={updateSettings}
+                onOpenGameDir={() => void handleOpenGameDir()}
+                onVerifyFiles={() => void handleVerifyFiles()}
+                onOpenDevSimulator={
+                  import.meta.env.DEV ? () => void openDevWindow() : undefined
+                }
+              />
+            )}
+
+            {currentScreen === "main" && (
+              <motion.section
+                key="main"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                {/* Graceful Error Recovery Banner */}
+                <AnimatePresence>
+                  {effectiveError && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      className="mb-3 flex flex-col gap-1.5 rounded-xl border border-rose-500/45 bg-rose-500/12 px-3.5 py-2.5"
+                    >
+                      <div className="flex items-center gap-2 text-[13px] font-bold text-rose-300">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{isIntegrityError ? t.errTitleIntegrity : t.errTitleGeneric}</span>
+                      </div>
+                      <p className="select-text text-[12.5px] text-[var(--text-secondary)]">
+                        {isIntegrityError ? t.errBodyIntegrity : effectiveError}
+                      </p>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => void handlePlay(Boolean(effectiveStatus?.online))}
+                          className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1 text-[12.5px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
+                        >
+                          {t.errRepairRetry}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setErrorDetailsOpen((p) => !p)}
+                          className="text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent)]"
+                        >
+                          {t.errTechDetails} {errorDetailsOpen ? "▴" : "▾"}
+                        </button>
+                      </div>
+                      {errorDetailsOpen && (
+                        <div className="select-text mt-1 break-all rounded-lg bg-black/25 px-2.5 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
+                          {effectiveError}
+                        </div>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Bento Grid */}
+                <div className="grid min-h-0 flex-1 grid-cols-[1.06fr_1fr] gap-3.5">
+                  {/* Left Column */}
+                  <div className="flex min-h-0 flex-col gap-3">
+                    {/* Server Card */}
+                    <div className="glass-card flex flex-col gap-3.5 rounded-2xl p-[18px]">
+                      <div>
+                        <div className="text-[21px] font-bold tracking-tight text-[var(--text-primary)]">
+                          mc.kenuki.dev
+                        </div>
+                        <div className="mt-1 flex items-center gap-3 text-[13px] text-[var(--text-secondary)]">
+                          {effectiveStatus?.online ? (
+                            <>
+                              <span>Minecraft {effectiveStatus.minecraftVersion}</span>
+                              <span>NeoForge</span>
+                              <span className="tabular-nums">{effectiveStatus.tps.toFixed(1)} TPS</span>
+                            </>
+                          ) : (
+                            <span className="text-amber-400">{t.serverOfflineSub}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between border-t border-[var(--win-border)] pt-3">
+                        {effectiveStatus?.online ? (
+                          <>
+                            <div className="tabular-nums flex items-center gap-2 text-[13.5px] font-semibold text-[var(--text-primary)]">
+                              <span
+                                className="h-2 w-2 rounded-full"
+                                style={{
+                                  backgroundColor: "var(--accent)",
+                                  boxShadow: "0 0 10px var(--accent)",
+                                }}
+                              />
+                              <span>
+                                {t.onlineBadge(effectiveStatus.playersOnline, effectiveStatus.maxPlayers)}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3.5 text-[13px] font-medium text-[var(--text-secondary)]">
+                              <button
+                                type="button"
+                                onClick={() => void openUrl("https://mc.kenuki.dev/bluemap/")}
+                                className="transition-colors hover:text-[var(--accent)]"
+                              >
+                                {t.worldMap} ↗
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void openUrl("https://mc.kenuki.dev")}
+                                className="transition-colors hover:text-[var(--accent)]"
+                              >
+                                {t.portal} ↗
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-[12.5px] font-semibold text-amber-400">
+                              {t.serverOffline}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void fetchStatus()}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
+                            >
+                              <RefreshCw
+                                className={`h-3.5 w-3.5 ${statusChecking ? "animate-spin" : ""}`}
+                              />
+                              <span>{t.retry}</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Adaptive Players Card */}
+                    <div className="glass-card flex min-h-0 flex-1 flex-col gap-2.5 rounded-2xl px-[18px] py-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                          {t.nowPlaying}
+                        </span>
+                        <span className="tabular-nums text-[12px] text-[var(--text-muted)]">
+                          {t.playersCount(totalOnline)}
+                        </span>
+                      </div>
+
+                      {totalOnline === 0 || players.length === 0 ? (
+                        <div className="py-2 text-[13px] text-[var(--text-secondary)]">
+                          {totalOnline === 0
+                            ? t.emptyServer
+                            : `${t.playersCount(totalOnline)}`}
+                        </div>
+                      ) : players.length <= 6 ? (
+                        <div className="grid grid-cols-2 gap-2">
+                          {players.map((p) => (
+                            <div
+                              key={p.uuid}
+                              className="flex items-center gap-2 rounded-[10px] border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--text-primary)]"
+                            >
+                              <SkinHead
+                                username={p.username}
+                                skinUrl={`https://mc.kenuki.dev/api/skins/${p.uuid.replace(/-/g, "")}`}
+                                size={20}
+                              />
+                              <span className="truncate">{p.username}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          {players.slice(0, 15).map((p) => (
+                            <div
+                              key={p.uuid}
+                              className="grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-[var(--win-border)] bg-[var(--pill-bg)] transition-transform duration-150 hover:-translate-y-0.5 hover:scale-105"
+                              title={p.username}
+                            >
+                              <SkinHead
+                                username={p.username}
+                                skinUrl={`https://mc.kenuki.dev/api/skins/${p.uuid.replace(/-/g, "")}`}
+                                size={26}
+                              />
+                            </div>
+                          ))}
+                          {totalOnline > 15 && (
+                            <div className="grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-[var(--win-border)] bg-[var(--pill-bg)] text-[11px] font-bold text-[var(--text-secondary)]">
+                              +{totalOnline - 15}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="mt-auto flex justify-between border-t border-[var(--win-border)] pt-2.5 text-[12.5px] text-[var(--text-secondary)]">
+                        <span>{t.lastLaunch}</span>
+                        <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+                          {formatLastLaunch(settings.lastLaunchedAt, lang, t.neverLaunched)}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <p className="font-mono text-xs text-slate-400">
-                    {session.dashedUuid}
-                  </p>
+
+                  {/* Right Column: News & Updates */}
+                  <div className="glass-card flex min-h-0 flex-col rounded-2xl p-4">
+                    <h2 className="mb-2 text-[14px] font-semibold text-[var(--text-primary)]">
+                      {t.newsHeading}
+                    </h2>
+                    <div className="flex flex-1 flex-col overflow-y-auto pr-1">
+                      {news.length === 0 ? (
+                        <div className="py-4 text-[13px] text-[var(--text-muted)]">
+                          {t.newsEmpty}
+                        </div>
+                      ) : (
+                        news.map((item, idx) => (
+                          <article
+                            key={item.id}
+                            onClick={() => {
+                              if (item.url) void openUrl(item.url);
+                            }}
+                            className={`rounded-lg px-2 py-2.5 transition-colors duration-150 hover:bg-[var(--pill-bg)] ${
+                              idx > 0 ? "border-t border-[var(--win-border)]" : ""
+                            } ${item.url ? "cursor-pointer" : ""}`}
+                          >
+                            <div className="flex items-baseline justify-between gap-2.5">
+                              <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                                {item.title}
+                              </span>
+                              <span className="tabular-nums shrink-0 text-[12px] text-[var(--text-muted)]">
+                                {formatDateShort(item.publishedAt, lang)}
+                              </span>
+                            </div>
+                            <p className="select-text mt-1 text-[12.5px] leading-snug text-[var(--text-secondary)]">
+                              {item.summary}
+                            </p>
+                          </article>
+                        ))
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </motion.section>
+            )}
+          </AnimatePresence>
+        </main>
 
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-rose-500/40 hover:text-rose-300 disabled:opacity-50"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Выйти</span>
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <h2 className="text-base font-semibold text-white">
-                  Авторизация Kenuki SSO
-                </h2>
-                <p className="mt-1 text-xs text-slate-400">
-                  Войдите через sso.kenuki.dev для запуска игры и синхронизации скина.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleLogin()}
-                disabled={busy}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition-colors hover:bg-emerald-400 disabled:opacity-50"
-              >
-                <LogIn className="h-4 w-4" />
-                <span>Войти через SSO</span>
-              </button>
-            </div>
-          )}
-        </section>
-
-        {/* Settings Panel */}
-        {showSettings && (
-          <section className="rounded-2xl border border-white/10 bg-[#111520]/90 p-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <SlidersHorizontal className="h-4 w-4 text-cyan-400" />
-                <span>Выделение оперативной памяти (JVM -Xmx)</span>
-              </div>
-              <span className="font-mono text-sm font-bold text-emerald-400">
-                {(ramMb / 1024).toFixed(1)} ГБ ({ramMb} МБ)
-              </span>
-            </div>
-            <input
-              type="range"
-              min={2048}
-              max={16384}
-              step={512}
-              value={ramMb}
-              onChange={(e) => {
-                const next = Number(e.target.value);
-                setRamMb(next);
-                void invoke("save_ram_mb", { ramMb: next });
-              }}
-              className="mt-3 w-full accent-emerald-500"
-            />
-          </section>
+        {currentScreen === "main" && (
+          <LaunchDock
+            busy={effectiveBusy}
+            serverOnline={Boolean(effectiveStatus?.online)}
+            hasOfflineClient={hasOffline || (import.meta.env.DEV && devScenario === "offline")}
+            progress={effectiveProgress}
+            labels={t}
+            onPlay={(connect) => void handlePlay(connect)}
+          />
         )}
-
-        {error && (
-          <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
-            {error}
-          </div>
-        )}
-      </main>
-
-      {/* Footer Launch Bar */}
-      <footer className="space-y-3">
-        <div>
-          <div className="mb-1.5 flex items-center justify-between text-xs text-slate-400">
-            <span>{progress.message}</span>
-            <span className="tabular-nums">{progress.percent}%</span>
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-white/5">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-[width] duration-300"
-              style={{ width: `${progress.percent}%` }}
-            />
-          </div>
-        </div>
-
-        <button
-          type="button"
-          disabled={!session || busy}
-          onClick={() => void handlePlay()}
-          className="inline-flex w-full items-center justify-center gap-2.5 rounded-2xl bg-emerald-500 py-3.5 text-base font-bold text-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.28)] transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500 disabled:shadow-none"
-        >
-          {busy ? (
-            <RefreshCw className="h-5 w-5 animate-spin" />
-          ) : (
-            <Play className="h-5 w-5" />
-          )}
-          <span>{busy ? "Подготовка…" : "Играть на KenukiMC"}</span>
-        </button>
-      </footer>
-    </div>
+      </div>
+    </MotionConfig>
   );
 }

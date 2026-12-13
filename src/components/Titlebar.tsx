@@ -1,0 +1,281 @@
+import { useEffect, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { ArrowDownToLine, ChevronDown, Globe, LogOut, Minus, Settings, User, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { LANGUAGE_OPTIONS, LangCode } from "../i18n";
+import { LauncherSession, LauncherUpdateInfo } from "../types";
+import { SkinHead } from "./SkinHead";
+
+interface TitlebarProps {
+  session: LauncherSession | null;
+  screen: "login" | "main" | "settings";
+  lang: LangCode;
+  availableUpdate: LauncherUpdateInfo | null;
+  updateProgress: number | null;
+  labels: {
+    profileOnSite: string;
+    signOut: string;
+    updateAvailable: (ver: string) => string;
+    updateInstall: string;
+    updateDownloading: (pct: number) => string;
+  };
+  onToggleSettings: (popOut?: boolean) => void;
+  onLogout: () => void;
+  onChangeLang: (code: LangCode) => void;
+  onInstallUpdate: () => void;
+}
+
+export function Titlebar({
+  session,
+  screen,
+  lang,
+  availableUpdate,
+  updateProgress,
+  labels,
+  onToggleSettings,
+  onLogout,
+  onChangeLang,
+  onInstallUpdate,
+}: TitlebarProps) {
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+  const [updateOpen, setUpdateOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+        setLangOpen(false);
+        setUpdateOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
+
+  const currentLangLabel = LANGUAGE_OPTIONS.find((l) => l.code === lang)?.label ?? "English";
+
+  const handleMinimize = () => {
+    try {
+      void getCurrentWindow().minimize();
+    } catch {
+      // Ignore outside Tauri
+    }
+  };
+
+  const handleClose = () => {
+    try {
+      void getCurrentWindow().close();
+    } catch {
+      // Ignore outside Tauri
+    }
+  };
+
+  return (
+    <header
+      data-tauri-drag-region
+      className="relative z-30 flex h-12 shrink-0 items-center justify-between px-4 pl-[18px] select-none"
+    >
+      {/* Brand */}
+      <div data-tauri-drag-region className="flex items-center gap-2.5">
+        <img
+          src="/icon.png"
+          alt="KenukiMC"
+          className="h-[26px] w-[26px] rounded-lg object-cover shadow-sm"
+        />
+        <span className="text-[14px] font-bold tracking-tight text-[var(--text-primary)]">
+          KenukiMC
+        </span>
+      </div>
+
+      {/* Right Controls */}
+      <div ref={menuRef} className="flex items-center gap-1.5">
+        {/* Language Picker on Login Screen */}
+        {screen === "login" && (
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setLangOpen((prev) => !prev)}
+              className="inline-flex h-[30px] items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--pill-hover)]"
+            >
+              <Globe className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+              <span>{currentLangLabel}</span>
+              <ChevronDown className="h-3 w-3 text-[var(--text-secondary)]" />
+            </button>
+
+            <AnimatePresence>
+              {langOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 30 }}
+                  className="absolute right-0 top-[calc(100%+8px)] z-50 min-w-[160px] rounded-xl border border-[var(--win-border)] p-1.5 shadow-2xl"
+                  style={{ background: "var(--win-popover)" }}
+                >
+                  {LANGUAGE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      onClick={() => {
+                        onChangeLang(opt.code);
+                        setLangOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--pill-hover)] ${
+                        opt.code === lang
+                          ? "font-semibold text-[var(--accent)]"
+                          : "text-[var(--text-primary)]"
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
+
+        {/* Authenticated Profile Pill & Settings */}
+        {screen !== "login" && session && (
+          <>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileOpen((prev) => !prev)}
+                className="inline-flex h-[30px] items-center gap-2 rounded-full border border-[var(--win-border)] bg-[var(--win-glass)] pl-1 pr-2.5 text-[13px] font-medium text-[var(--text-primary)] backdrop-blur-md transition-colors duration-150 hover:bg-[var(--pill-hover)]"
+              >
+                <SkinHead username={session.username} skinUrl={session.skinUrl} size={22} />
+                <span className="max-w-[130px] truncate">{session.username}</span>
+                <ChevronDown
+                  className={`h-3 w-3 text-[var(--text-secondary)] transition-transform duration-200 ${
+                    profileOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              <AnimatePresence>
+                {profileOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                    transition={{ type: "spring", stiffness: 420, damping: 30 }}
+                    className="absolute right-0 top-[calc(100%+8px)] z-50 min-w-[196px] rounded-xl border border-[var(--win-border)] p-1.5 shadow-2xl"
+                    style={{ background: "var(--win-popover)" }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        void openUrl("https://mc.kenuki.dev/profile");
+                      }}
+                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--pill-hover)]"
+                    >
+                      <span className="flex items-center gap-2">
+                        <User className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                        <span>{labels.profileOnSite}</span>
+                      </span>
+                      <span className="text-[11px] text-[var(--text-muted)]">↗</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        onLogout();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-rose-400 transition-colors duration-150 hover:bg-[var(--pill-hover)]"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>{labels.signOut}</span>
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <button
+              type="button"
+              onClick={(e) => onToggleSettings(e.ctrlKey || e.shiftKey)}
+              title="Ctrl+Click / Shift+Click — отдельное окно"
+              className={`group grid h-[30px] w-[30px] place-items-center rounded-lg transition-colors duration-150 hover:bg-[var(--pill-hover)] ${
+                screen === "settings"
+                  ? "bg-[var(--pill-hover)] text-[var(--accent)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+              aria-label="Settings"
+            >
+              <Settings className="h-4 w-4 transition-transform duration-300 ease-out group-hover:rotate-45" />
+            </button>
+          </>
+        )}
+
+        {/* Discord-style Update Icon when a newer release is available */}
+        {availableUpdate && (
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setUpdateOpen((prev) => !prev)}
+              title={labels.updateAvailable(availableUpdate.version)}
+              className="relative grid h-[30px] w-[30px] place-items-center rounded-lg bg-emerald-500/18 text-emerald-400 transition-colors duration-150 hover:bg-emerald-500/28"
+              aria-label="Update available"
+            >
+              <ArrowDownToLine
+                className={`h-4 w-4 ${updateProgress !== null ? "animate-bounce" : ""}`}
+              />
+              <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            </button>
+
+            <AnimatePresence>
+              {updateOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 30 }}
+                  className="absolute right-0 top-[calc(100%+8px)] z-50 w-[230px] rounded-xl border border-[var(--win-border)] p-3 shadow-2xl"
+                  style={{ background: "var(--win-popover)" }}
+                >
+                  <div className="text-[13px] font-bold text-[var(--text-primary)]">
+                    {labels.updateAvailable(availableUpdate.version)}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={updateProgress !== null}
+                    onClick={onInstallUpdate}
+                    className="mt-2.5 w-full rounded-lg bg-emerald-500 px-3 py-1.5 text-[12.5px] font-bold text-slate-950 transition-colors hover:bg-emerald-400 disabled:opacity-70"
+                  >
+                    {updateProgress !== null
+                      ? labels.updateDownloading(updateProgress)
+                      : labels.updateInstall}
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
+
+        <div className="mx-1 h-4 w-px bg-[var(--win-border)]" />
+
+        <button
+          type="button"
+          onClick={handleMinimize}
+          className="grid h-[30px] w-[30px] place-items-center rounded-lg text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
+          aria-label="Minimize"
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={handleClose}
+          className="grid h-[30px] w-[30px] place-items-center rounded-lg text-[var(--text-secondary)] transition-colors duration-150 hover:bg-rose-500/20 hover:text-rose-400"
+          aria-label="Close"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </header>
+  );
+}

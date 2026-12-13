@@ -1,10 +1,14 @@
-use crate::models::{game_dir, LauncherManifest, LauncherSession, ProgressEvent};
+use crate::java::resolve_gui_java;
+use crate::models::{
+    clear_taskbar_progress, data_dir, emit_progress, game_dir, LauncherManifest, LauncherSession,
+    ProgressEvent, SubTaskProgress,
+};
 use serde::Deserialize;
 use std::collections::HashSet;
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use tauri::{AppHandle, Emitter};
+use std::process::{Command, Stdio};
+use tauri::{AppHandle, Emitter, Manager};
 
 #[derive(Deserialize)]
 struct VersionProfile {
@@ -64,6 +68,7 @@ pub fn launch_game(
     manifest: &LauncherManifest,
     session: &LauncherSession,
     ram_mb: u32,
+    connect_to_server: bool,
 ) -> Result<(), String> {
     let root = game_dir()?;
     let neoforge_id = format!("neoforge-{}", manifest.neoforge_version);
@@ -169,26 +174,87 @@ pub fn launch_game(
         "mojang".to_string(),
         "--versionType".to_string(),
         "release".to_string(),
-        "--quickPlayMultiplayer".to_string(),
-        format!("{}:{}", manifest.server_host, manifest.server_port),
     ]);
 
-    let _ = app.emit(
-        "launcher-progress",
+    if connect_to_server {
+        game_args.push("--quickPlayMultiplayer".to_string());
+        game_args.push(format!("{}:{}", manifest.server_host, manifest.server_port));
+    }
+
+    emit_progress(
+        app,
         ProgressEvent {
             stage: "launch".to_string(),
             message: "Запуск Minecraft…".to_string(),
-            percent: 95,
+            percent: 98,
+            bytes_done: None,
+            bytes_total: None,
+            speed_bps: None,
+            tasks: Some(vec![
+                SubTaskProgress {
+                    id: "java".to_string(),
+                    status: "done".to_string(),
+                    detail: "Готово".to_string(),
+                },
+                SubTaskProgress {
+                    id: "game".to_string(),
+                    status: "done".to_string(),
+                    detail: "Готово".to_string(),
+                },
+                SubTaskProgress {
+                    id: "mods".to_string(),
+                    status: "done".to_string(),
+                    detail: "Готово".to_string(),
+                },
+                SubTaskProgress {
+                    id: "launch".to_string(),
+                    status: "active".to_string(),
+                    detail: "Старт".to_string(),
+                },
+            ]),
         },
     );
 
-    Command::new(java_bin)
-        .current_dir(&root)
+    let gui_java = resolve_gui_java(java_bin);
+    let mut cmd = Command::new(&gui_java);
+    cmd.current_dir(&root)
         .args(&jvm_args)
         .arg(&main_class)
-        .args(&game_args)
+        .args(&game_args);
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+
+    if let Ok(base_data) = data_dir() {
+        let logs_dir = base_data.join("logs");
+        let _ = fs::create_dir_all(&logs_dir);
+        let log_path = logs_dir.join("latest-game.log");
+        if let Ok(out_file) = File::create(&log_path) {
+            if let Ok(err_file) = out_file.try_clone() {
+                cmd.stdout(Stdio::from(out_file));
+                cmd.stderr(Stdio::from(err_file));
+            }
+        }
+    }
+
+    let mut child = cmd
         .spawn()
         .map_err(|e| format!("Failed to spawn Minecraft process: {e}"))?;
+
+    clear_taskbar_progress(app);
+
+    let app_handle = app.clone();
+    std::thread::spawn(move || {
+        let exit_code = child.wait().ok().and_then(|s| s.code()).unwrap_or(0);
+        if let Some(window) = app_handle.get_webview_window("main") {
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        let _ = app_handle.emit("launcher-game-exited", exit_code);
+    });
 
     Ok(())
 }
