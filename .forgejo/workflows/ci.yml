@@ -25,30 +25,10 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
-      - name: Cache npm dependencies
-        uses: actions/cache@v4
-        with:
-          path: ~/.npm
-          key: npm-ci-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            npm-ci-
-
       - name: Install frontend dependencies & build dist
         run: |
           npm ci
           npm run build
-
-      - name: Cache Rust dependencies and target
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            src-tauri/target/
-          key: rust-ci-linux-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: |
-            rust-ci-linux-
 
       - name: Cargo check
         env:
