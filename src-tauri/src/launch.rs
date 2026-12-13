@@ -27,6 +27,18 @@ struct AssetIndexId {
 struct VersionLibrary {
     downloads: Option<VersionLibDownloads>,
     name: Option<String>,
+    rules: Option<Vec<VersionRule>>,
+}
+
+#[derive(Deserialize)]
+struct VersionRule {
+    action: String,
+    os: Option<VersionRuleOs>,
+}
+
+#[derive(Deserialize)]
+struct VersionRuleOs {
+    name: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -104,22 +116,27 @@ pub fn launch_game(
     jvm_args.push(format!("-Xmx{ram_mb}M"));
     jvm_args.push("-Xms1024M".to_string());
 
-    if let Some(args) = nf_profile.arguments.as_ref().and_then(|a| a.jvm.as_ref()) {
-        for val in args {
-            if let Some(s) = val.as_str() {
-                jvm_args.push(substitute_vars(
-                    s,
+    for profile in [&base_profile, &nf_profile] {
+        if let Some(args) = profile.arguments.as_ref().and_then(|a| a.jvm.as_ref()) {
+            for val in args {
+                append_jvm_arg_value(
+                    val,
+                    &mut jvm_args,
                     &root,
                     &libraries_dir,
                     &natives_dir,
                     &classpath,
                     &neoforge_id,
                     cp_sep,
-                ));
+                );
             }
         }
-    } else {
+    }
+
+    if !jvm_args.iter().any(|a| a.starts_with("-Djava.library.path=")) {
         jvm_args.push(format!("-Djava.library.path={}", natives_dir.to_string_lossy()));
+    }
+    if !jvm_args.iter().any(|a| a == "-cp" || a == "-classpath") {
         jvm_args.push("-cp".to_string());
         jvm_args.push(classpath.clone());
     }
@@ -193,6 +210,9 @@ fn collect_libraries(
         return;
     };
     for lib in libs {
+        if !rules_allow(lib.rules.as_deref()) {
+            continue;
+        }
         let rel = lib
             .downloads
             .as_ref()
@@ -226,6 +246,106 @@ fn maven_coords_to_path(coords: &str) -> Option<String> {
         Some(format!("{group}/{artifact}/{version}/{artifact}-{version}-{classifier}.{ext}"))
     } else {
         Some(format!("{group}/{artifact}/{version}/{artifact}-{version}.{ext}"))
+    }
+}
+
+fn current_mojang_os() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "osx"
+    } else {
+        "linux"
+    }
+}
+
+fn rules_allow(rules: Option<&[VersionRule]>) -> bool {
+    let Some(rules) = rules else {
+        return true;
+    };
+    if rules.is_empty() {
+        return true;
+    }
+    let current_os = current_mojang_os();
+    let mut allowed = false;
+    for rule in rules {
+        let os_matches = rule
+            .os
+            .as_ref()
+            .and_then(|o| o.name.as_deref())
+            .map(|name| name == current_os)
+            .unwrap_or(true);
+        if os_matches {
+            allowed = rule.action == "allow";
+        }
+    }
+    allowed
+}
+
+#[allow(clippy::too_many_arguments)]
+fn append_jvm_arg_value(
+    val: &serde_json::Value,
+    jvm_args: &mut Vec<String>,
+    root: &Path,
+    libraries_dir: &str,
+    natives_dir: &Path,
+    classpath: &str,
+    version_name: &str,
+    cp_sep: &str,
+) {
+    if let Some(s) = val.as_str() {
+        jvm_args.push(substitute_vars(
+            s,
+            root,
+            libraries_dir,
+            natives_dir,
+            classpath,
+            version_name,
+            cp_sep,
+        ));
+        return;
+    }
+
+    let Some(obj) = val.as_object() else {
+        return;
+    };
+
+    if let Some(rules_val) = obj.get("rules") {
+        if let Ok(rules) = serde_json::from_value::<Vec<VersionRule>>(rules_val.clone()) {
+            if !rules_allow(Some(&rules)) {
+                return;
+            }
+        }
+    }
+
+    match obj.get("value") {
+        Some(serde_json::Value::String(s)) => {
+            jvm_args.push(substitute_vars(
+                s,
+                root,
+                libraries_dir,
+                natives_dir,
+                classpath,
+                version_name,
+                cp_sep,
+            ));
+        }
+        Some(serde_json::Value::Array(arr)) => {
+            for item in arr {
+                if let Some(s) = item.as_str() {
+                    jvm_args.push(substitute_vars(
+                        s,
+                        root,
+                        libraries_dir,
+                        natives_dir,
+                        classpath,
+                        version_name,
+                        cp_sep,
+                    ));
+                }
+            }
+        }
+        _ => {}
     }
 }
 
