@@ -14,22 +14,36 @@ jobs:
   build-linux:
     runs-on: docker
     container:
-      image: node:22-bookworm
+      image: node:22-trixie
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Install Linux Tauri & Rust toolchain
+      - name: Install Linux Tauri, mold & Rust toolchain
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
             build-essential curl ca-certificates pkg-config file \
-            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf rpm
+            clang mold libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf rpm
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
+      - name: Cache npm dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-linux-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-linux-
+
       - name: Install frontend dependencies
         run: npm ci
+
+      - name: Cache Rust dependencies and target
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: release-linux
 
       - name: Sync version from tag
         env:
@@ -39,6 +53,7 @@ jobs:
       - name: Build Tauri bundle (Linux x64)
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
+          RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=mold"
         run: npx tauri build
 
       - name: Upload Linux assets to Forgejo Release
@@ -55,7 +70,7 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Install Windows cross-compile toolchain (cargo-xwin + NSIS)
+      - name: Install Windows cross-compile toolchain (prebuilt cargo-xwin + NSIS)
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
@@ -66,11 +81,32 @@ jobs:
           fi
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --target x86_64-pc-windows-msvc
           export PATH="$HOME/.cargo/bin:$PATH"
-          cargo install --locked cargo-xwin
+          curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash
+          cargo binstall -y cargo-xwin
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Cache npm dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-windows-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-windows-
 
       - name: Install frontend dependencies
         run: npm ci
+
+      - name: Cache xwin Windows SDK
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/cargo-xwin
+          key: xwin-sdk-v1
+
+      - name: Cache Rust dependencies and target
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: release-windows
 
       - name: Sync version from tag
         env:

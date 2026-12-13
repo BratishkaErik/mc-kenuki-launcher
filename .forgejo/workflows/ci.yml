@@ -11,24 +11,40 @@ jobs:
   check:
     runs-on: docker
     container:
-      image: node:22-bookworm
+      image: node:22-trixie
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Install Linux Tauri & Rust dependencies
+      - name: Install Linux Tauri, mold & Rust dependencies
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
             build-essential curl ca-certificates pkg-config \
-            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+            clang mold libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Cache npm dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-ci-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-ci-
 
       - name: Install frontend dependencies & build dist
         run: |
           npm ci
           npm run build
 
+      - name: Cache Rust dependencies and target
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: ci-linux
+
       - name: Cargo check
+        env:
+          RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=mold"
         run: cargo check --manifest-path src-tauri/Cargo.toml
