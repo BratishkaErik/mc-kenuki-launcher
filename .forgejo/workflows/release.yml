@@ -40,10 +40,16 @@ jobs:
         run: npm ci
 
       - name: Cache Rust dependencies and target
-        uses: Swatinem/rust-cache@v2
+        uses: actions/cache@v4
         with:
-          workspaces: src-tauri
-          shared-key: release-linux
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            src-tauri/target/
+          key: rust-release-linux-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            rust-release-linux-
 
       - name: Sync version from tag
         env:
@@ -103,10 +109,16 @@ jobs:
           key: xwin-sdk-v1
 
       - name: Cache Rust dependencies and target
-        uses: Swatinem/rust-cache@v2
+        uses: actions/cache@v4
         with:
-          workspaces: src-tauri
-          shared-key: release-windows
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            src-tauri/target/
+          key: rust-release-windows-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            rust-release-windows-
 
       - name: Sync version from tag
         env:

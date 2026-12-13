@@ -39,10 +39,16 @@ jobs:
           npm run build
 
       - name: Cache Rust dependencies and target
-        uses: Swatinem/rust-cache@v2
+        uses: actions/cache@v4
         with:
-          workspaces: src-tauri
-          shared-key: ci-linux
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            src-tauri/target/
+          key: rust-ci-linux-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            rust-ci-linux-
 
       - name: Cargo check
         env:
