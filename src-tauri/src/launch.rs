@@ -98,14 +98,9 @@ pub fn launch_game(
     collect_libraries(&root, &nf_profile, &mut cp_entries, &mut seen);
     collect_libraries(&root, &base_profile, &mut cp_entries, &mut seen);
 
-    let client_jar = root
-        .join("versions")
-        .join(&base_id)
-        .join(format!("{base_id}.jar"));
-    if client_jar.exists() {
-        cp_entries.push(client_jar.to_string_lossy().into_owned());
-    }
-
+    // NeoForge loads its transformed SRG client JAR as module `minecraft`;
+    // adding vanilla `versions/<mc>/<mc>.jar` to -cp creates a duplicate automatic module `_1._21._1`
+    // and crashes ModLauncher ModuleLayerHandler.
     let classpath = cp_entries.join(cp_sep);
     let libraries_dir = root.join("libraries").to_string_lossy().into_owned();
     let natives_dir = root.join("natives");
