@@ -288,7 +288,7 @@ export default function App() {
     }
   }, []);
 
-  const fetchNewsOrReleases = useCallback(async (): Promise<boolean> => {
+  const fetchNewsOrReleases = useCallback(async (manualCheck = false): Promise<boolean> => {
     let hasCustomNews = false;
     try {
       const res = await fetch("https://mc.kenuki.dev/api/news?limit=5");
@@ -346,21 +346,23 @@ export default function App() {
         if (!hasCustomNews && mapped.length > 0) setNews(mapped);
 
         // Check if any asset matches current platform and has newer CalVer
-        const currentVer = await getVersion().catch(() => "2026.12.0");
-        const osName = detectPlatform();
-        for (const r of rawList as Record<string, unknown>[]) {
-          const ver = String(r.version ?? r.tag ?? "").trim();
-          const plat = String(r.platform ?? "").toLowerCase();
-          const url = typeof r.url === "string" ? r.url : "";
-          const filename = String(r.filename ?? `KenukiMC-Launcher-${ver}.exe`);
-          if (ver && url && (!plat || plat === osName) && isNewerVersion(ver, currentVer)) {
-            setAvailableUpdate({
-              version: ver,
-              filename,
-              url,
-              sha256: typeof r.sha256 === "string" ? r.sha256 : null,
-            });
-            return true;
+        if (!import.meta.env.DEV || manualCheck) {
+          const currentVer = await getVersion().catch(() => "2026.12.0");
+          const osName = detectPlatform();
+          for (const r of rawList as Record<string, unknown>[]) {
+            const ver = String(r.version ?? r.tag ?? "").trim();
+            const plat = String(r.platform ?? "").toLowerCase();
+            const url = typeof r.url === "string" ? r.url : "";
+            const filename = String(r.filename ?? `KenukiMC-Launcher-${ver}.exe`);
+            if (ver && url && (!plat || plat === osName) && isNewerVersion(ver, currentVer)) {
+              setAvailableUpdate({
+                version: ver,
+                filename,
+                url,
+                sha256: typeof r.sha256 === "string" ? r.sha256 : null,
+              });
+              return true;
+            }
           }
         }
       }
@@ -678,7 +680,7 @@ export default function App() {
           onUpdate={updateSettings}
           onOpenGameDir={() => void handleOpenGameDir()}
           onVerifyFiles={() => void handleVerifyFiles()}
-          onCheckUpdates={fetchNewsOrReleases}
+          onCheckUpdates={() => fetchNewsOrReleases(true)}
           onOpenDevSimulator={import.meta.env.DEV ? () => void openDevWindow() : undefined}
         />
       </MotionConfig>
@@ -752,7 +754,7 @@ export default function App() {
                 onUpdate={updateSettings}
                 onOpenGameDir={() => void handleOpenGameDir()}
                 onVerifyFiles={() => void handleVerifyFiles()}
-                onCheckUpdates={fetchNewsOrReleases}
+                onCheckUpdates={() => fetchNewsOrReleases(true)}
                 onOpenDevSimulator={
                   import.meta.env.DEV ? () => void openDevWindow() : undefined
                 }
