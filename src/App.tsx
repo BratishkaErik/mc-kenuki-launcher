@@ -164,9 +164,11 @@ export default function App() {
       new WebviewWindow("dev-simulator", {
         url: "/?dev=1",
         title: "KenukiMC Dev Simulator",
-        width: 340,
-        height: 430,
-        resizable: false,
+        width: 370,
+        height: 590,
+        minWidth: 320,
+        minHeight: 420,
+        resizable: true,
         alwaysOnTop: true,
       });
     } catch {

@@ -60,7 +60,7 @@ export function DevSimulatorWindow({ onOpenSettingsWindow }: { onOpenSettingsWin
   };
 
   return (
-    <div className="flex h-screen w-screen flex-col justify-between bg-[var(--win-bg)] p-3.5 text-[var(--text-primary)] select-none">
+    <div className="flex h-screen w-screen flex-col justify-between gap-2.5 overflow-y-auto bg-[var(--win-bg)] p-3.5 text-[var(--text-primary)] select-none">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 pb-1 text-[13px] font-bold">
           <Bug className="h-4 w-4 text-[var(--accent)]" />
@@ -114,7 +114,7 @@ export function DevSimulatorWindow({ onOpenSettingsWindow }: { onOpenSettingsWin
       <button
         type="button"
         onClick={onOpenSettingsWindow}
-        className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] py-2 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
+        className="flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] py-2 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
       >
         <span>Настройки в отдельном окне</span>
         <ExternalLink className="h-3.5 w-3.5 text-[var(--accent)]" />
