@@ -228,6 +228,7 @@ jobs:
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --draft=false --title "KenukiMC Launcher $TAG" $FLAGS
           else
             gh release create "$TAG" release-assets/* \
               --title "KenukiMC Launcher $TAG" \
