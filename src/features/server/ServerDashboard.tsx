@@ -55,12 +55,12 @@ export function ServerDashboard({
     >
 
       {/* Bento Grid */}
-      <div className="grid min-h-0 flex-1 grid-cols-[1.06fr_1fr] gap-3.5">
+      <div className="grid min-h-0 flex-1 grid-cols-[1.06fr_1fr] gap-4">
         {/* Left Column */}
-        <div className="flex min-h-0 flex-col gap-3">
+        <div className="flex min-h-0 flex-col gap-4">
           {/* Server Card */}
           <div
-            className={`glass-card flex flex-col gap-3 rounded-2xl p-[18px] transition-opacity duration-200 ${
+            className={`glass-card flex flex-col gap-3 rounded-2xl p-4 transition-opacity duration-200 ${
               status && !status.online ? "opacity-85" : ""
             }`}
             style={
@@ -73,7 +73,7 @@ export function ServerDashboard({
             }
           >
             <div>
-              <div className="text-[21px] font-bold tracking-tight text-[var(--text-primary)]">
+              <div className="text-[20px] font-bold leading-7 tracking-tight text-[var(--text-primary)]">
                 {SITE_HOST}
               </div>
               <div className="mt-1 flex items-center text-[13px] text-[var(--text-secondary)]">
@@ -104,7 +104,7 @@ export function ServerDashboard({
                     />
                     <span>{labels.serverOnlineStatus}</span>
                   </div>
-                  <div className="flex items-center gap-3.5 text-[13px] font-medium text-[var(--text-secondary)]">
+                  <div className="flex items-center gap-4 text-[13px] leading-5 font-medium text-[var(--text-secondary)]">
                     <button
                       type="button"
                       onClick={() => void openUrl(BLUEMAP_URL)}
@@ -129,13 +129,13 @@ export function ServerDashboard({
                 </>
               ) : (
                 <>
-                  <span className="text-[12.5px] font-semibold text-[var(--status-warn-text)]">
+                  <span className="text-[12px] font-semibold text-[var(--status-warn-text)]">
                     {labels.serverOffline}
                   </span>
                   <button
                     type="button"
                     onClick={onRetryStatus}
-                    className="group inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
+                    className="group inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${
@@ -150,9 +150,9 @@ export function ServerDashboard({
           </div>
 
           {/* Adaptive Players Card */}
-          <div className="glass-card flex min-h-0 flex-1 flex-col gap-2.5 rounded-2xl px-[18px] py-4">
+          <div className="glass-card flex min-h-0 flex-1 flex-col gap-3 rounded-2xl p-4">
             <div className="flex items-center justify-between">
-              <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+              <span className="text-[14px] font-semibold text-[var(--text-primary)]">
                 {labels.nowPlaying}
               </span>
               <span className="tabular-nums text-[12px] text-[var(--text-muted)]">
@@ -236,7 +236,7 @@ export function ServerDashboard({
                   <h3 className="text-[13px] font-semibold leading-snug text-[var(--text-primary)]">
                     {item.title}
                   </h3>
-                  <div className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+                  <div className="mt-1 text-[12px] text-[var(--text-muted)]">
                     {formatNewsDate(item.publishedAt, lang)}
                   </div>
                   <p className="select-text mt-1 line-clamp-2 text-[12px] leading-relaxed text-[var(--text-secondary)]">

@@ -28,7 +28,7 @@ export function LoginView({
   onCancel,
 }: LoginViewProps) {
   return (
-    <section className="flex flex-1 flex-col items-center justify-center gap-3.5 pb-3 text-center">
+    <section className="flex flex-1 flex-col items-center justify-center gap-4 pb-3 text-center">
       {/* 3D Canvas Blueprint Cube morphing into the KenukiMC icon */}
       <div className="relative grid h-[68px] w-[68px] shrink-0 place-items-center">
         <BlueprintCubeCanvas />
@@ -92,7 +92,7 @@ export function LoginView({
 
       {error && (
         <div
-          className="max-w-[440px] rounded-xl border px-4 py-2 text-[12.5px] font-medium"
+          className="max-w-[440px] rounded-xl border px-4 py-2 text-[12px] font-medium"
           style={{
             background: "var(--status-danger-bg)",
             borderColor: "var(--status-danger-border)",
@@ -113,7 +113,7 @@ export function LoginView({
           type="button"
           disabled={busy}
           onClick={onLogin}
-          className="cta-sheen inline-flex items-center gap-2.5 rounded-xl px-6 py-3 text-[14px] font-bold shadow-[0_12px_28px_-8px_rgba(var(--accent-rgb),0.55)] transition-transform duration-150 active:scale-[0.98] disabled:opacity-70"
+          className="cta-sheen inline-flex items-center gap-3 rounded-xl px-6 py-3 text-[14px] leading-5 font-bold shadow-[0_12px_28px_-8px_rgba(var(--accent-rgb),0.55)] transition-transform duration-150 active:scale-[0.98] disabled:opacity-70"
           style={{
             background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
             color: "var(--accent-ink)",
@@ -127,7 +127,7 @@ export function LoginView({
           <button
             type="button"
             onClick={onCancel}
-            className="text-[12.5px] text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+            className="text-[12px] leading-4 text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
           >
             {labels.cancel}
           </button>

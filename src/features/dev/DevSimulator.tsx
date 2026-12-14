@@ -41,7 +41,7 @@ export function DevSimulatorWindow({ onOpenSettingsWindow }: { onOpenSettingsWin
   };
 
   return (
-    <div className="flex h-screen w-screen flex-col justify-between gap-2.5 overflow-y-auto bg-[var(--win-bg)] p-3.5 text-[var(--text-primary)] select-none">
+    <div className="flex h-screen w-screen flex-col justify-between gap-3 overflow-y-auto bg-[var(--win-bg)] p-4 text-[var(--text-primary)] select-none">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 pb-1 text-[13px] font-bold">
           <Bug className="h-4 w-4 text-[var(--accent-text)]" />
@@ -63,7 +63,7 @@ export function DevSimulatorWindow({ onOpenSettingsWindow }: { onOpenSettingsWin
                 }`}
               >
                 <span className="text-[12px] font-semibold">{s.label}</span>
-                <span className="text-[10.5px] text-[var(--text-muted)]">{s.hint}</span>
+                <span className="text-[12px] leading-4 text-[var(--text-muted)]">{s.hint}</span>
               </button>
             );
           })}

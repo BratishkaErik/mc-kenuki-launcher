@@ -371,10 +371,10 @@ export default function App() {
                 </motion.div>
 
                 <div className="flex flex-col gap-1">
-                  <h2 className="text-[18px] font-bold tracking-tight text-[var(--text-primary)]">
+                  <h2 className="text-[20px] font-bold leading-7 tracking-tight text-[var(--text-primary)]">
                     {t.updatingTitle(updateVersion ?? "")}
                   </h2>
-                  <p className="tabular-nums text-[12.5px] font-medium text-[var(--text-secondary)]">
+                  <p className="tabular-nums text-[12px] font-medium text-[var(--text-secondary)]">
                     {updateProgress >= 100
                       ? t.updatingRestarting
                       : updateBytes && updateBytes.total > 0

@@ -169,19 +169,19 @@ export function SettingsView({
       )}
 
       {/* Two-group layout with a single hairline divider strictly between sections */}
-      <div className="flex flex-col gap-4 pt-0.5">
+      <div className="flex flex-col gap-4 pt-1">
         {/* Group 1: Game */}
-        <div className="flex flex-col gap-2.5">
-          <h3 className="text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
+        <div className="flex flex-col gap-3">
+          <h3 className="text-[16px] font-bold leading-6 tracking-tight text-[var(--text-primary)]">
             {labels.settingsGroupGame}
           </h3>
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-baseline gap-2.5">
+              <div className="flex items-baseline gap-2">
                 <span className="text-[13px] font-medium text-[var(--text-secondary)]">
                   {labels.ramTitle}
                 </span>
-                <span className="tabular-nums text-[13.5px] font-bold text-[var(--text-primary)]">
+                <span className="tabular-nums text-[14px] font-bold text-[var(--text-primary)]">
                   {(settings.ramMb / 1024).toFixed(1)} ГБ
                 </span>
               </div>
@@ -194,7 +194,7 @@ export function SettingsView({
                       type="button"
                       whileTap={{ scale: 0.96 }}
                       onClick={() => onUpdate({ ramMb: p.mb })}
-                      className={`relative rounded-lg px-2.5 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
+                      className={`relative rounded-lg px-2.5 py-1 text-[13px] font-semibold transition-colors duration-150 ${
                         active
                           ? "text-[var(--text-primary)]"
                           : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -248,14 +248,14 @@ export function SettingsView({
           })()}
         </div>
 
-          <div className="flex items-center justify-between gap-4 pt-0.5">
+          <div className="flex items-center justify-between gap-4 pt-1">
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-[var(--text-secondary)]">
                 {labels.gameFilesTitle}
               </div>
               <div
                 title={settings.gameDir}
-                className="select-text mt-0.5 truncate text-[11.5px] text-[var(--text-muted)]"
+                className="select-text mt-0.5 truncate text-[12px] text-[var(--text-muted)]"
               >
                 {settings.gameDir}
               </div>
@@ -263,19 +263,19 @@ export function SettingsView({
             <button
               type="button"
               onClick={onOpenGameDir}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[13px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
             >
               <FolderOpen className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
               <span>{labels.openFolder}</span>
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-4 pt-0.5">
+          <div className="flex items-center justify-between gap-4 pt-1">
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-[var(--text-secondary)]">
                 {labels.diagnosticsTitle}
               </div>
-              <div className="mt-0.5 truncate text-[11.5px] text-[var(--text-muted)]">
+              <div className="mt-0.5 truncate text-[12px] text-[var(--text-muted)]">
                 {labels.diagnosticsHint}
               </div>
             </div>
@@ -284,7 +284,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={onOpenLogsDir}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[13px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
                 >
                   <FileText className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
                   <span>{labels.openLogs}</span>
@@ -293,7 +293,7 @@ export function SettingsView({
               <button
                 type="button"
                 onClick={handleCopyDiagReport}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[13px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
               >
                 {reportCopied ? (
                   <Check className="h-3.5 w-3.5 text-[var(--status-ok-text)]" />
@@ -306,7 +306,7 @@ export function SettingsView({
                 type="button"
                 disabled={busy}
                 onClick={onVerifyFiles}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[13px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97] disabled:opacity-50"
               >
                 <ShieldCheck className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
                 <span>{labels.verifyFiles}</span>
@@ -338,8 +338,8 @@ export function SettingsView({
         </div>
 
         {/* Group 2: Interface */}
-        <div className="flex flex-col gap-2.5 border-t border-[var(--win-border)] pt-3.5">
-          <h3 className="text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
+        <div className="flex flex-col gap-3 border-t border-[var(--win-border)] pt-4">
+          <h3 className="text-[16px] font-bold leading-6 tracking-tight text-[var(--text-primary)]">
             {labels.settingsGroupAppearance}
           </h3>
           <div className="flex items-center justify-between">
@@ -361,7 +361,7 @@ export function SettingsView({
                   type="button"
                   whileTap={{ scale: 0.96 }}
                   onClick={() => onUpdate({ themeMode: mode })}
-                  className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
+                  className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-semibold transition-colors duration-150 ${
                     active
                       ? "text-[var(--text-primary)]"
                       : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -422,7 +422,7 @@ export function SettingsView({
                   type="button"
                   whileTap={{ scale: 0.96 }}
                   onClick={() => onUpdate({ paletteMode: mode })}
-                  className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
+                  className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-semibold transition-colors duration-150 ${
                     active
                       ? "text-[var(--text-primary)]"
                       : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -520,7 +520,7 @@ export function SettingsView({
                 onClick={handleCopyUuid}
                 aria-label={copied ? labels.copied : labels.copyPlayerId}
                 title={copied ? labels.copied : labels.copyPlayerId}
-                className={`inline-flex min-w-[92px] shrink-0 items-center justify-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                className={`inline-flex min-w-[96px] shrink-0 items-center justify-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
                   copied
                     ? "bg-[rgba(var(--accent-rgb),0.14)] text-[var(--accent-text)]"
                     : "text-[var(--text-muted)] hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
@@ -549,13 +549,13 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={onOpenDevSimulator}
-                  className="whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--pill-hover)]"
+                  className="whitespace-nowrap rounded-md px-2 py-0.5 text-[12px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--pill-hover)]"
                 >
                   Dev Simulator (Ctrl+Shift+D)
                 </button>
               )}
             </div>
-            <div className="ml-auto flex items-center gap-2.5">
+            <div className="ml-auto flex items-center gap-3">
               {onCheckUpdates && (
                 <button
                   type="button"
@@ -573,7 +573,7 @@ export function SettingsView({
                       setCheckingUpdates(false);
                     }
                   }}
-                  className="group inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--accent-text)] disabled:opacity-50"
+                  className="group inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--accent-text)] disabled:opacity-50"
                 >
                   <RefreshCw
                     className={`h-3 w-3 transition-transform duration-300 ${
@@ -589,7 +589,7 @@ export function SettingsView({
                   </span>
                 </button>
               )}
-              <span className="whitespace-nowrap text-[11px] text-[var(--text-muted)]">
+              <span className="whitespace-nowrap text-[12px] text-[var(--text-muted)]">
                 {labels.versionLabel} {appVersion}
                 {import.meta.env.DEV ? " (dev)" : ""}
               </span>

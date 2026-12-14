@@ -306,7 +306,7 @@ export function LaunchDock({
                     type="button"
                     disabled={stoppingGame}
                     onClick={onStopGame}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-2 text-[12.5px] font-semibold text-[var(--text-secondary)] transition-all duration-150 hover:border-[var(--status-danger-border)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)] active:scale-[0.97] disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-2 text-[13px] font-semibold text-[var(--text-secondary)] transition-all duration-150 hover:border-[var(--status-danger-border)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)] active:scale-[0.97] disabled:opacity-50"
                   >
                     <Square className="h-3 w-3 fill-current" />
                     <span>{stoppingGame ? labels.stoppingGame : labels.stopGame}</span>
@@ -331,7 +331,7 @@ export function LaunchDock({
                       if (canInstallFirstRun) onInstallClient();
                       else onPlay(!canPlayOfflineOnly);
                     }}
-                    className={`cta-sheen group inline-flex items-center gap-2.5 px-5 py-2.5 text-[14px] font-bold transition-all duration-150 hover:bg-white/12 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 ${
+                    className={`cta-sheen group inline-flex items-center gap-2 px-5 py-2.5 text-[14px] leading-5 font-bold transition-all duration-150 hover:bg-white/12 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 ${
                       serverOnline ? "" : "px-6"
                     }`}
                   >
@@ -382,7 +382,7 @@ export function LaunchDock({
                         <div className="text-[13px] font-semibold text-[var(--text-primary)]">
                           {labels.playNoServer}
                         </div>
-                        <div className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+                        <div className="mt-0.5 text-[12px] text-[var(--text-muted)]">
                           {labels.playNoServerHint}
                         </div>
                       </button>
@@ -407,7 +407,7 @@ export function LaunchDock({
                   {progress?.message ?? labels.readyToPlay}
                 </span>
                 {progress?.bytesTotal ? (
-                  <div className="flex shrink-0 items-center gap-2.5 tabular-nums text-[12px] font-medium text-[var(--text-secondary)]">
+                  <div className="flex shrink-0 items-center gap-3 tabular-nums text-[12px] leading-4 font-medium text-[var(--text-secondary)]">
                     <span>
                       {formatBytes(progress.bytesDone ?? 0)} / {formatBytes(progress.bytesTotal)}
                     </span>
@@ -428,8 +428,8 @@ export function LaunchDock({
                 ) : null}
               </div>
 
-              <div className="flex shrink-0 items-center gap-2.5">
-                <span className="tabular-nums text-[13.5px] font-bold text-[var(--accent-text)]">
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="tabular-nums text-[14px] font-bold text-[var(--accent-text)]">
                   {progress?.percent ?? 0}%
                 </span>
                 <button
@@ -483,7 +483,7 @@ export function LaunchDock({
             <div className="flex flex-col gap-2">
               {/* Header */}
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[13.5px] font-bold text-[var(--text-primary)]">
+                <span className="text-[14px] font-bold text-[var(--text-primary)]">
                   {labels.downloadDetailsTitle}
                 </span>
                 <button
@@ -497,12 +497,12 @@ export function LaunchDock({
               </div>
 
               {/* Sparkline */}
-              <div className="rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5">
-                <div className="mb-0.5 flex items-baseline justify-between text-[11.5px]">
+              <div className="rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-2">
+                <div className="mb-1 flex items-baseline justify-between text-[12px]">
                   <span className="font-medium text-[var(--text-muted)]">
                     {progress?.stage === "verify" ? labels.diskVerifyLabel : labels.networkSpeedLabel}
                   </span>
-                  <span className="tabular-nums text-[12.5px] font-bold text-[var(--accent-text)]">
+                  <span className="tabular-nums text-[13px] font-bold text-[var(--accent-text)]">
                     {progress?.speedBps ? formatSpeed(progress.speedBps) : "0.0 МБ/с"}
                   </span>
                 </div>
@@ -538,7 +538,7 @@ export function LaunchDock({
                       key={t.id}
                       className="rounded-lg bg-[var(--pill-bg)] px-2.5 py-1.5"
                     >
-                      <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold">
+                      <div className="flex items-center justify-between gap-2 text-[12px] font-semibold">
                         <span className="flex items-center gap-1.5 text-[var(--text-primary)]">
                           {t.status === "done" ? (
                             <Check className="h-3 w-3 shrink-0 text-[var(--accent-text)]" />
@@ -580,8 +580,8 @@ export function LaunchDock({
 
               {/* Active Workers */}
               {workers.length > 0 && (
-                <div className="flex flex-col gap-1">
-                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                <div className="flex flex-col gap-1.5">
+                  <div className="text-[12px] font-semibold text-[var(--text-muted)]">
                     {labels.activeThreadsLabel} ({workers.length})
                   </div>
                   <div className="flex max-h-[126px] flex-col gap-1 overflow-y-auto">
@@ -595,11 +595,11 @@ export function LaunchDock({
                           key={w.name}
                           className="flex flex-col gap-1 rounded-lg bg-[var(--pill-bg)] px-2.5 py-1.5"
                         >
-                          <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                          <div className="flex items-center justify-between gap-2 text-[12px]">
                             <span className="truncate font-semibold text-[var(--text-primary)]">
                               {w.name}
                             </span>
-                            <span className="tabular-nums shrink-0 text-[11px] font-medium text-[var(--text-secondary)]">
+                            <span className="tabular-nums shrink-0 text-[12px] font-medium text-[var(--text-secondary)]">
                               {formatBytes(w.bytesDone)} / {formatBytes(w.bytesTotal)}
                             </span>
                           </div>
@@ -680,7 +680,7 @@ export function LaunchDock({
                         <AlertCircle className="h-4 w-4 shrink-0" />
                         <span>{diagTitle}</span>
                       </div>
-                      <p className="select-text text-[12.5px] leading-snug text-[var(--text-secondary)]">
+                      <p className="select-text text-[13px] leading-5 text-[var(--text-secondary)]">
                         {diagBody}
                       </p>
                     </div>
@@ -764,7 +764,7 @@ export function LaunchDock({
             })()}
 
             {errorDetailsOpen && (
-              <div className="select-text max-h-[110px] overflow-y-auto whitespace-pre-wrap break-all rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
+              <div className="select-text max-h-[110px] overflow-y-auto whitespace-pre-wrap break-all rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-2 font-mono text-[12px] text-[var(--text-secondary)]">
                 {crashDiagnosis?.snippet || error}
               </div>
             )}

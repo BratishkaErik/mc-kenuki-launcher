@@ -27,7 +27,7 @@ export function NewsReaderSheet({ item, lang, labels, onBack }: NewsReaderSheetP
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98, y: 10 }}
       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-      className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto rounded-2xl border border-[var(--win-border)] p-5 shadow-2xl backdrop-blur-2xl"
+      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-2xl border border-[var(--win-border)] p-5 shadow-2xl backdrop-blur-2xl"
       style={{ background: "var(--win-popover)" }}
     >
       <div className="flex items-center justify-between border-b border-[var(--win-border)] pb-3">
@@ -57,12 +57,12 @@ export function NewsReaderSheet({ item, lang, labels, onBack }: NewsReaderSheetP
           <span className="tabular-nums text-[12px] font-medium text-[var(--text-muted)]">
             {formatNewsDate(item.publishedAt, lang)}
           </span>
-          <h2 className="text-[19px] font-bold leading-snug tracking-tight text-[var(--text-primary)]">
+          <h2 className="text-[20px] font-bold leading-7 tracking-tight text-[var(--text-primary)]">
             {item.title}
           </h2>
         </header>
 
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3">
           {(paragraphs.length > 0 ? paragraphs : [item.summary]).map((para, i) => (
             <p
               key={i}

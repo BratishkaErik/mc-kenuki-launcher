@@ -91,7 +91,7 @@ export function Titlebar({
       className="relative z-40 flex h-12 shrink-0 items-center justify-between px-4 pl-[18px] select-none"
     >
       {/* Brand */}
-      <div data-tauri-drag-region className="flex items-center gap-2.5">
+      <div data-tauri-drag-region className="flex items-center gap-3">
         <img
           src="/icon.png"
           alt="KenukiMC"
@@ -295,7 +295,7 @@ export function Titlebar({
                     type="button"
                     disabled={updateProgress !== null}
                     onClick={onInstallUpdate}
-                    className="cta-sheen mt-2.5 w-full rounded-lg px-3 py-1.5 text-[12.5px] font-bold transition-all hover:brightness-110 disabled:opacity-70"
+                    className="cta-sheen mt-3 w-full rounded-lg px-3 py-1.5 text-[13px] leading-5 font-bold transition-all hover:brightness-110 disabled:opacity-70"
                     style={{
                       background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
                       color: "var(--accent-ink)",
