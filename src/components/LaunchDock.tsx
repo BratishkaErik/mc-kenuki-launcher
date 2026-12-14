@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Check, ChevronDown, ChevronUp, Clock, Play, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { DockMetricsStyle, ProgressEvent } from "../types";
+import { ProgressEvent } from "../types";
 
 interface LaunchDockProps {
   busy: boolean;
@@ -9,7 +9,6 @@ interface LaunchDockProps {
   apiReachable: boolean;
   hasOfflineClient: boolean;
   progress: ProgressEvent | null;
-  dockStyle?: DockMetricsStyle;
   labels: {
     readyToPlay: string;
     readySub: string;
@@ -62,7 +61,6 @@ export function LaunchDock({
   apiReachable,
   hasOfflineClient,
   progress,
-  dockStyle = "capsule",
   labels,
   onPlay,
   onInstallClient,
@@ -274,118 +272,34 @@ export function LaunchDock({
             className="flex flex-col gap-2"
           >
             <div className="flex items-center justify-between gap-3 text-[13px]">
-              {dockStyle === "steam" ? (
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="truncate font-semibold text-[var(--text-primary)]">
-                    {progress?.message ?? labels.readyToPlay}
-                  </span>
-                  {progress?.bytesTotal ? (
-                    <div className="flex items-center gap-3 tabular-nums text-[11.5px] font-medium text-[var(--text-muted)]">
-                      <span>
-                        {formatBytes(progress.bytesDone ?? 0)} / {formatBytes(progress.bytesTotal)}
-                      </span>
-                      {progress.speedBps ? (
-                        <span className="inline-flex items-center gap-1">
-                          <ArrowDown className="h-3 w-3 text-[var(--accent)]" />
-                          {formatSpeed(progress.speedBps)}
-                        </span>
-                      ) : null}
-                      {eta ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
-                          {eta}
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-              ) : dockStyle === "rightFull" || dockStyle === "rightClean" ? (
-                <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                  <span className="truncate font-semibold text-[var(--text-primary)]">
-                    {progress?.message ?? labels.readyToPlay}
-                  </span>
-                  {progress?.bytesTotal ? (
-                    <div className="flex shrink-0 items-center gap-2.5 tabular-nums text-[12px] font-medium text-[var(--text-secondary)]">
-                      {dockStyle === "rightFull" ? (
-                        <span>
-                          {formatBytes(progress.bytesDone ?? 0)} / {formatBytes(progress.bytesTotal)}
-                        </span>
-                      ) : null}
-                      {progress.speedBps ? (
-                        <span className="inline-flex items-center gap-1">
-                          <ArrowDown className="h-3 w-3 text-[var(--accent)]" />
-                          {formatSpeed(progress.speedBps)}
-                        </span>
-                      ) : null}
-                      {eta ? (
-                        <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
-                          <Clock className="h-3 w-3" />
-                          {eta}
-                        </span>
-                      ) : null}
-                      <span className="h-3.5 w-px bg-[var(--win-border)]" />
-                    </div>
-                  ) : null}
-                </div>
-              ) : dockStyle === "bold" ? (
-                <div className="flex min-w-0 items-baseline gap-2.5">
-                  <span className="truncate text-[13.5px] font-bold text-[var(--text-primary)]">
-                    {progress?.message ?? labels.readyToPlay}
-                  </span>
-                  {eta ? (
-                    <span className="shrink-0 tabular-nums text-[12px] font-medium text-[var(--text-muted)]">
-                      осталось {eta}
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                <span className="truncate font-semibold text-[var(--text-primary)]">
+                  {progress?.message ?? labels.readyToPlay}
+                </span>
+                {progress?.bytesTotal ? (
+                  <div className="flex shrink-0 items-center gap-2.5 tabular-nums text-[12px] font-medium text-[var(--text-secondary)]">
+                    <span>
+                      {formatBytes(progress.bytesDone ?? 0)} / {formatBytes(progress.bytesTotal)}
                     </span>
-                  ) : null}
-                </div>
-              ) : dockStyle === "minimal" ? (
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="truncate font-semibold text-[var(--text-primary)]">
-                    {progress?.message ?? labels.readyToPlay}
-                  </span>
-                  {progress?.bytesTotal ? (
-                    <>
-                      <span className="h-3.5 w-px shrink-0 bg-[var(--win-border)]" />
-                      <div className="flex shrink-0 items-center gap-2.5 tabular-nums text-[12px] font-medium text-[var(--text-secondary)]">
-                        <span>
-                          {formatBytes(progress.bytesDone ?? 0)} / {formatBytes(progress.bytesTotal)}
-                        </span>
-                        {progress.speedBps ? <span>{formatSpeed(progress.speedBps)}</span> : null}
-                        {eta ? <span className="text-[var(--text-muted)]">{eta}</span> : null}
-                      </div>
-                    </>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="truncate font-semibold text-[var(--text-primary)]">
-                    {progress?.message ?? labels.readyToPlay}
-                  </span>
-                  {progress?.bytesTotal ? (
-                    <div className="inline-flex shrink-0 items-center divide-x divide-[var(--win-border)] rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] tabular-nums text-[11.5px] font-semibold text-[var(--text-secondary)]">
-                      <span className="px-2 py-0.5">
-                        {formatBytes(progress.bytesDone ?? 0)} / {formatBytes(progress.bytesTotal)}
+                    {progress.speedBps ? (
+                      <span className="inline-flex items-center gap-1">
+                        <ArrowDown className="h-3 w-3 text-[var(--accent)]" />
+                        {formatSpeed(progress.speedBps)}
                       </span>
-                      {progress.speedBps ? (
-                        <span className="px-2 py-0.5">{formatSpeed(progress.speedBps)}</span>
-                      ) : null}
-                      {eta ? <span className="px-2 py-0.5">{eta}</span> : null}
-                    </div>
-                  ) : null}
-                </div>
-              )}
+                    ) : null}
+                    {eta ? (
+                      <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                        <Clock className="h-3 w-3" />
+                        {eta}
+                      </span>
+                    ) : null}
+                    <span className="h-3.5 w-px bg-[var(--win-border)]" />
+                  </div>
+                ) : null}
+              </div>
 
               <div className="flex shrink-0 items-center gap-2.5">
-                {dockStyle === "bold" && progress?.speedBps ? (
-                  <span className="tabular-nums text-[12px] font-semibold text-[var(--text-secondary)]">
-                    {formatSpeed(progress.speedBps)}
-                  </span>
-                ) : null}
-                <span
-                  className={`tabular-nums font-bold text-[var(--accent)] ${
-                    dockStyle === "bold" ? "text-[15px]" : "text-[13.5px]"
-                  }`}
-                >
+                <span className="tabular-nums text-[13.5px] font-bold text-[var(--accent)]">
                   {progress?.percent ?? 0}%
                 </span>
                 <button
@@ -428,7 +342,7 @@ export function LaunchDock({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 420, damping: 30 }}
-            className="absolute bottom-[calc(100%+10px)] right-5 z-50 w-[366px] rounded-2xl border border-[var(--win-border)] p-3.5 shadow-2xl"
+            className="absolute bottom-[calc(100%+10px)] right-5 z-50 max-h-[calc(100vh-136px)] w-[366px] overflow-y-auto rounded-2xl border border-[var(--win-border)] p-3.5 shadow-2xl"
             style={{ background: "var(--win-popover)" }}
           >
             <div
@@ -492,21 +406,16 @@ export function LaunchDock({
                 </svg>
               </div>
 
-              {/* Single-column Stages (no truncation) */}
-              <div className="flex flex-col gap-1.5">
+              {/* Compact Single-column Stages (bar shown only on active stage) */}
+              <div className="flex flex-col gap-1">
                 {tasks.map((t) => {
-                  const pctBar =
-                    t.status === "done"
-                      ? 100
-                      : t.status === "active"
-                        ? Math.max(8, progress?.percent ?? 15)
-                        : 0;
+                  const pctBar = Math.max(8, progress?.percent ?? 15);
                   return (
                     <div
                       key={t.id}
                       className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5"
                     >
-                      <div className="mb-1 flex items-center justify-between gap-2 text-[11.5px] font-semibold">
+                      <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold">
                         <span className="flex items-center gap-1.5 text-[var(--text-primary)]">
                           {t.status === "done" ? (
                             <Check className="h-3 w-3 shrink-0 text-[var(--accent)]" />
@@ -530,15 +439,17 @@ export function LaunchDock({
                           {t.detail}
                         </span>
                       </div>
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-black/15">
-                        <div
-                          className="h-full rounded-full transition-[width] duration-200"
-                          style={{
-                            width: `${pctBar}%`,
-                            background: "var(--accent)",
-                          }}
-                        />
-                      </div>
+                      {t.status === "active" && (
+                        <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-black/15">
+                          <div
+                            className="h-full rounded-full transition-[width] duration-200"
+                            style={{
+                              width: `${pctBar}%`,
+                              background: "var(--accent)",
+                            }}
+                          />
+                        </div>
+                      )}
                     </div>
                   );
                 })}

@@ -25,8 +25,6 @@ export interface SubTaskProgress {
   detail: string;
 }
 
-export type DockMetricsStyle = "capsule" | "minimal" | "steam" | "bold" | "rightFull" | "rightClean";
-
 export interface ActiveWorkerProgress {
   name: string;
   bytesDone: number;

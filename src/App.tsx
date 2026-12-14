@@ -19,7 +19,6 @@ import { SkinHead } from "./components/SkinHead";
 import { Titlebar } from "./components/Titlebar";
 import { LangCode, resolveLanguage, useLauncherCopy } from "./i18n";
 import {
-  DockMetricsStyle,
   LauncherSession,
   LauncherSettings,
   LauncherUpdateInfo,
@@ -122,7 +121,6 @@ export default function App() {
   const [clockTick, setClockTick] = useState(0);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [devScenario, setDevScenario] = useState<DevScenario>("real");
-  const [dockStyle, setDockStyle] = useState<DockMetricsStyle>("capsule");
   const loginCancelledRef = useRef(false);
   const isDevWindow =
     import.meta.env.DEV &&
@@ -164,10 +162,10 @@ export default function App() {
       new WebviewWindow("dev-simulator", {
         url: "/?dev=1",
         title: "KenukiMC Dev Simulator",
-        width: 370,
-        height: 590,
-        minWidth: 320,
-        minHeight: 420,
+        width: 350,
+        height: 455,
+        minWidth: 310,
+        minHeight: 380,
         resizable: true,
         alwaysOnTop: true,
       });
@@ -218,15 +216,10 @@ export default function App() {
     window.addEventListener("keydown", onKeyDown);
 
     const ch = new BroadcastChannel(DEV_CHANNEL_NAME);
-    ch.onmessage = (
-      e: MessageEvent<{ scenario?: DevScenario; dockStyle?: DockMetricsStyle }>
-    ) => {
+    ch.onmessage = (e: MessageEvent<{ scenario?: DevScenario }>) => {
       if (e.data?.scenario) {
         setDevScenario(e.data.scenario);
         setShowSettings(false);
-      }
-      if (e.data?.dockStyle) {
-        setDockStyle(e.data.dockStyle);
       }
     };
 
@@ -1051,7 +1044,6 @@ export default function App() {
             apiReachable={apiReachable || Boolean(effectiveStatus)}
             hasOfflineClient={hasOffline || (import.meta.env.DEV && devScenario === "offline")}
             progress={effectiveProgress}
-            dockStyle={dockStyle}
             labels={t}
             onPlay={(connect) => void handlePlay(connect)}
             onInstallClient={() => void handleVerifyFiles()}
