@@ -19,6 +19,7 @@ import { SkinHead } from "./components/SkinHead";
 import { Titlebar } from "./components/Titlebar";
 import { LangCode, resolveLanguage, useLauncherCopy } from "./i18n";
 import {
+  DockMetricsStyle,
   LauncherSession,
   LauncherSettings,
   LauncherUpdateInfo,
@@ -121,6 +122,7 @@ export default function App() {
   const [clockTick, setClockTick] = useState(0);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [devScenario, setDevScenario] = useState<DevScenario>("real");
+  const [dockStyle, setDockStyle] = useState<DockMetricsStyle>("capsule");
   const loginCancelledRef = useRef(false);
   const isDevWindow =
     import.meta.env.DEV &&
@@ -214,10 +216,15 @@ export default function App() {
     window.addEventListener("keydown", onKeyDown);
 
     const ch = new BroadcastChannel(DEV_CHANNEL_NAME);
-    ch.onmessage = (e: MessageEvent<{ scenario?: DevScenario }>) => {
+    ch.onmessage = (
+      e: MessageEvent<{ scenario?: DevScenario; dockStyle?: DockMetricsStyle }>
+    ) => {
       if (e.data?.scenario) {
         setDevScenario(e.data.scenario);
         setShowSettings(false);
+      }
+      if (e.data?.dockStyle) {
+        setDockStyle(e.data.dockStyle);
       }
     };
 
@@ -288,7 +295,7 @@ export default function App() {
     }
   }, []);
 
-  const fetchNewsOrReleases = useCallback(async (manualCheck = false): Promise<boolean> => {
+  const fetchNewsOrReleases = useCallback(async (): Promise<boolean> => {
     let hasCustomNews = false;
     try {
       const res = await fetch("https://mc.kenuki.dev/api/news?limit=5");
@@ -345,8 +352,8 @@ export default function App() {
         }
         if (!hasCustomNews && mapped.length > 0) setNews(mapped);
 
-        // Check if any asset matches current platform and has newer CalVer
-        if (!import.meta.env.DEV || manualCheck) {
+        // Suppress automatic/manual update prompts in local DEV (use DevSimulator "8. Доступно обновление")
+        if (!import.meta.env.DEV) {
           const currentVer = await getVersion().catch(() => "2026.12.0");
           const osName = detectPlatform();
           for (const r of rawList as Record<string, unknown>[]) {
@@ -680,7 +687,7 @@ export default function App() {
           onUpdate={updateSettings}
           onOpenGameDir={() => void handleOpenGameDir()}
           onVerifyFiles={() => void handleVerifyFiles()}
-          onCheckUpdates={() => fetchNewsOrReleases(true)}
+          onCheckUpdates={() => fetchNewsOrReleases()}
           onOpenDevSimulator={import.meta.env.DEV ? () => void openDevWindow() : undefined}
         />
       </MotionConfig>
@@ -754,7 +761,7 @@ export default function App() {
                 onUpdate={updateSettings}
                 onOpenGameDir={() => void handleOpenGameDir()}
                 onVerifyFiles={() => void handleVerifyFiles()}
-                onCheckUpdates={() => fetchNewsOrReleases(true)}
+                onCheckUpdates={() => fetchNewsOrReleases()}
                 onOpenDevSimulator={
                   import.meta.env.DEV ? () => void openDevWindow() : undefined
                 }
@@ -1013,6 +1020,7 @@ export default function App() {
             apiReachable={apiReachable || Boolean(effectiveStatus)}
             hasOfflineClient={hasOffline || (import.meta.env.DEV && devScenario === "offline")}
             progress={effectiveProgress}
+            dockStyle={dockStyle}
             labels={t}
             onPlay={(connect) => void handlePlay(connect)}
             onInstallClient={() => void handleVerifyFiles()}

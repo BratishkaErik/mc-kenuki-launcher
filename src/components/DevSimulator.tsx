@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Bug, ExternalLink } from "lucide-react";
+import { DockMetricsStyle } from "../types";
 
 export type DevScenario =
   | "real"
@@ -26,18 +27,36 @@ const SCENARIOS: { id: DevScenario; label: string; hint: string }[] = [
   { id: "update", label: "8. Доступно обновление", hint: "Зелёная иконка в шапке" },
 ];
 
+const DOCK_STYLES: { id: DockMetricsStyle; label: string }[] = [
+  { id: "capsule", label: "1. Капсула" },
+  { id: "minimal", label: "2. Линия" },
+  { id: "steam", label: "3. Два яруса" },
+  { id: "bold", label: "4. Bold Focus" },
+];
+
 export function DevSimulatorWindow({ onOpenSettingsWindow }: { onOpenSettingsWindow: () => void }) {
   const [active, setActive] = useState<DevScenario>("real");
+  const [dockStyle, setDockStyle] = useState<DockMetricsStyle>("capsule");
 
-  const selectScenario = (next: DevScenario) => {
-    setActive(next);
+  const broadcast = (nextScenario: DevScenario, nextStyle: DockMetricsStyle) => {
     try {
       const ch = new BroadcastChannel(DEV_CHANNEL_NAME);
-      ch.postMessage({ scenario: next });
+      ch.postMessage({ scenario: nextScenario, dockStyle: nextStyle });
       ch.close();
     } catch {
       // Ignore if BroadcastChannel unavailable
     }
+  };
+
+  const selectScenario = (next: DevScenario) => {
+    setActive(next);
+    broadcast(next, dockStyle);
+  };
+
+  const selectDockStyle = (nextStyle: DockMetricsStyle) => {
+    setDockStyle(nextStyle);
+    setActive("downloading");
+    broadcast("downloading", nextStyle);
   };
 
   return (
@@ -67,6 +86,28 @@ export function DevSimulatorWindow({ onOpenSettingsWindow }: { onOpenSettingsWin
               </button>
             );
           })}
+        </div>
+
+        <div className="pt-1">
+          <div className="mb-1 text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            Стиль прогресс-бара (в Загрузке)
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {DOCK_STYLES.map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => selectDockStyle(st.id)}
+                className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                  dockStyle === st.id
+                    ? "border-[var(--accent)] bg-[rgba(var(--accent-rgb),0.18)] text-[var(--accent)]"
+                    : "border-[var(--win-border)] bg-[var(--pill-bg)] text-[var(--text-secondary)] hover:bg-[var(--pill-hover)]"
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
