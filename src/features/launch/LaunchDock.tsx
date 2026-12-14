@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, Check, ChevronDown, Clock, Play, X } from "lucide-react";
+import { AlertCircle, ArrowDown, Check, ChevronDown, Clock, Play, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ProgressEvent } from "../../types";
 
@@ -9,6 +9,8 @@ interface LaunchDockProps {
   apiReachable: boolean;
   hasOfflineClient: boolean;
   progress: ProgressEvent | null;
+  error: string | null;
+  lastGameCrashed: boolean;
   labels: {
     readyToPlay: string;
     readySub: string;
@@ -32,9 +34,21 @@ interface LaunchDockProps {
     networkSpeedLabel: string;
     diskVerifyLabel: string;
     activeThreadsLabel: string;
+    errTitleIntegrity: string;
+    errTitleGeneric: string;
+    errBodyIntegrity: string;
+    errRepairRetry: string;
+    errTechDetails: string;
+    openLogsFolder: string;
+    etaSec: (s: number) => string;
+    etaMin: (m: number) => string;
+    etaMinSec: (m: number, s: number) => string;
   };
   onPlay: (connectToServer: boolean) => void;
   onInstallClient: () => void;
+  onRepairRetry: () => void;
+  onOpenLogsDir: () => void;
+  onDismissError: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -46,28 +60,28 @@ function formatSpeed(bps: number): string {
   return `${(bps / (1024 * 1024)).toFixed(1)} МБ/с`;
 }
 
-function formatEta(bytesDone: number, bytesTotal: number, speedBps: number): string | null {
-  if (speedBps <= 0 || bytesTotal <= bytesDone) return null;
-  const secs = Math.max(1, Math.round((bytesTotal - bytesDone) / speedBps));
-  if (secs < 60) return `~${secs} сек`;
-  const mins = Math.floor(secs / 60);
-  const rem = secs % 60;
-  return rem > 0 ? `~${mins} мин ${rem} с` : `~${mins} мин`;
-}
-
 export function LaunchDock({
   busy,
   serverOnline,
   apiReachable,
   hasOfflineClient,
   progress,
+  error,
+  lastGameCrashed,
   labels,
   onPlay,
   onInstallClient,
+  onRepairRetry,
+  onOpenLogsDir,
+  onDismissError,
 }: LaunchDockProps) {
   const [splitOpen, setSplitOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [errorDetailsOpen, setErrorDetailsOpen] = useState(false);
   const [speedHistory, setSpeedHistory] = useState<number[]>([]);
+  const [etaText, setEtaText] = useState<string | null>(null);
+  const emaSpeedRef = useRef<number>(0);
+  const lastEtaUpdateRef = useRef<number>(0);
   const dockRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -95,14 +109,48 @@ export function LaunchDock({
     if (!busy) {
       setDetailsOpen(false);
       setSpeedHistory([]);
+      setEtaText(null);
+      emaSpeedRef.current = 0;
+      lastEtaUpdateRef.current = 0;
     }
   }, [busy]);
 
   useEffect(() => {
+    if (!error) {
+      setErrorDetailsOpen(false);
+    }
+  }, [error]);
+
+  useEffect(() => {
     if (!busy) return;
-    const mbps = (progress?.speedBps ?? 0) / (1024 * 1024);
+    const rawSpeed = progress?.speedBps ?? 0;
+    const mbps = rawSpeed / (1024 * 1024);
     setSpeedHistory((prev) => [...prev.slice(-17), Number(mbps.toFixed(1))]);
-  }, [busy, progress?.speedBps, progress?.bytesDone]);
+
+    if (rawSpeed > 0) {
+      emaSpeedRef.current =
+        emaSpeedRef.current > 0 ? 0.25 * rawSpeed + 0.75 * emaSpeedRef.current : rawSpeed;
+    }
+
+    const now = performance.now();
+    if (now - lastEtaUpdateRef.current >= 700 || lastEtaUpdateRef.current === 0) {
+      lastEtaUpdateRef.current = now;
+      const bytesDone = progress?.bytesDone ?? 0;
+      const bytesTotal = progress?.bytesTotal ?? 0;
+      if (emaSpeedRef.current > 0 && bytesTotal > bytesDone) {
+        const secs = Math.max(1, Math.round((bytesTotal - bytesDone) / emaSpeedRef.current));
+        if (secs < 60) {
+          setEtaText(labels.etaSec(secs));
+        } else {
+          const mins = Math.floor(secs / 60);
+          const rem = secs % 60;
+          setEtaText(rem > 0 ? labels.etaMinSec(mins, rem) : labels.etaMin(mins));
+        }
+      } else {
+        setEtaText(null);
+      }
+    }
+  }, [busy, progress?.speedBps, progress?.bytesDone, progress?.bytesTotal, labels]);
 
   const canInstallFirstRun = apiReachable && !hasOfflineClient;
   const canPlayOfflineOnly = !serverOnline && hasOfflineClient;
@@ -139,10 +187,15 @@ export function LaunchDock({
   ];
 
   const workers = progress?.activeWorkers ?? [];
-  const eta =
-    progress?.bytesTotal && progress.speedBps
-      ? formatEta(progress.bytesDone ?? 0, progress.bytesTotal, progress.speedBps)
-      : null;
+  const eta = etaText;
+
+  const isIntegrityError = Boolean(
+    error &&
+      (error.toLowerCase().includes("sha") ||
+        error.toLowerCase().includes("mismatch") ||
+        error.toLowerCase().includes("checksum") ||
+        error.toLowerCase().includes("поврежд"))
+  );
 
   const spark = useMemo(() => {
     const samples =
@@ -353,20 +406,13 @@ export function LaunchDock({
             <div className="flex flex-col gap-2">
               {/* Header */}
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-[13.5px] font-bold text-[var(--text-primary)]">
-                    {labels.downloadDetailsTitle}
-                  </span>
-                  {typeof progress?.filesTotal === "number" && progress.filesTotal > 0 && (
-                    <span className="tabular-nums rounded-full border border-[var(--win-border)] bg-[var(--pill-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-                      {progress.filesDone ?? 0}/{progress.filesTotal}
-                    </span>
-                  )}
-                </div>
+                <span className="text-[13.5px] font-bold text-[var(--text-primary)]">
+                  {labels.downloadDetailsTitle}
+                </span>
                 <button
                   type="button"
                   onClick={() => setDetailsOpen(false)}
-                  className="grid h-6 w-6 place-items-center rounded-md border border-[var(--win-border)] bg-[var(--pill-bg)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
+                  className="grid h-6 w-6 place-items-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
                   aria-label="Close"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -413,7 +459,7 @@ export function LaunchDock({
                   return (
                     <div
                       key={t.id}
-                      className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1"
+                      className="rounded-lg bg-[var(--pill-bg)] px-2.5 py-1.5"
                     >
                       <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold">
                         <span className="flex items-center gap-1.5 text-[var(--text-primary)]">
@@ -470,7 +516,7 @@ export function LaunchDock({
                       return (
                         <div
                           key={w.name}
-                          className="flex flex-col gap-1 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1"
+                          className="flex flex-col gap-1 rounded-lg bg-[var(--pill-bg)] px-2.5 py-1.5"
                         >
                           <div className="flex items-center justify-between gap-2 text-[11.5px]">
                             <span className="truncate font-semibold text-[var(--text-primary)]">
@@ -493,6 +539,92 @@ export function LaunchDock({
                 </div>
               )}
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Persistent Action-Proximate Error Sheet anchored above LaunchDock */}
+      <AnimatePresence>
+        {!busy && error && (
+          <motion.div
+            initial={{ opacity: 0, y: 8, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.985 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute bottom-[calc(100%+10px)] inset-x-6 z-40 flex flex-col gap-2 rounded-2xl border px-4 py-3 shadow-2xl backdrop-blur-2xl"
+            style={{
+              background: "var(--win-popover)",
+              borderColor: "var(--status-danger-border)",
+            }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <div
+                  className="flex items-center gap-2 text-[13px] font-bold"
+                  style={{ color: "var(--status-danger-text)" }}
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>
+                    {isIntegrityError ? labels.errTitleIntegrity : labels.errTitleGeneric}
+                  </span>
+                </div>
+                <p className="select-text text-[12.5px] leading-snug text-[var(--text-secondary)]">
+                  {isIntegrityError ? labels.errBodyIntegrity : error}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={onDismissError}
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
+                aria-label="Close"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onRepairRetry}
+                className="cta-sheen rounded-lg px-3 py-1 text-[12px] font-bold transition-transform active:scale-[0.98]"
+                style={{
+                  background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                  color: "var(--accent-ink)",
+                }}
+              >
+                {labels.errRepairRetry}
+              </button>
+              {lastGameCrashed && (
+                <button
+                  type="button"
+                  onClick={onOpenLogsDir}
+                  className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
+                >
+                  {labels.openLogsFolder}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setErrorDetailsOpen((p) => !p)}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-text)]"
+              >
+                <span>{labels.errTechDetails}</span>
+                <span
+                  className={`inline-block transition-transform duration-200 ease-[var(--ease-out)] ${
+                    errorDetailsOpen ? "rotate-180" : ""
+                  }`}
+                >
+                  ▾
+                </span>
+              </button>
+            </div>
+
+            {errorDetailsOpen && (
+              <div className="select-text max-h-[110px] overflow-y-auto break-all rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
+                {error}
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

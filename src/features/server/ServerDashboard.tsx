@@ -1,7 +1,6 @@
-import { useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { AlertCircle, RefreshCw } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { RefreshCw } from "lucide-react";
+import { motion } from "motion/react";
 import { BLUEMAP_URL, SITE_HOST, SITE_URL, skinUrlForUuid } from "../../config";
 import { LangCode } from "../../i18n";
 import { NewsItem, ServerStatus } from "../../types";
@@ -13,15 +12,8 @@ interface ServerDashboardProps {
   news: NewsItem[];
   lastLaunchedAt: string | null;
   lang: LangCode;
-  error: string | null;
-  lastGameCrashed: boolean;
+  skipEnterAnim?: boolean;
   labels: {
-    errTitleIntegrity: string;
-    errTitleGeneric: string;
-    errBodyIntegrity: string;
-    errRepairRetry: string;
-    errTechDetails: string;
-    openLogsFolder: string;
     serverOfflineSub: string;
     onlineBadge: (online: number, max: number) => string;
     worldMap: string;
@@ -37,8 +29,6 @@ interface ServerDashboardProps {
     newsEmpty: string;
   };
   onRetryStatus: () => void;
-  onRepairRetry: () => void;
-  onOpenLogsDir: () => void;
 }
 
 function formatNewsDate(iso: string, lang: LangCode): string {
@@ -68,99 +58,22 @@ export function ServerDashboard({
   news,
   lastLaunchedAt,
   lang,
-  error,
-  lastGameCrashed,
+  skipEnterAnim = false,
   labels,
   onRetryStatus,
-  onRepairRetry,
-  onOpenLogsDir,
 }: ServerDashboardProps) {
-  const [errorDetailsOpen, setErrorDetailsOpen] = useState(false);
-
   const players = status?.players ?? [];
   const totalOnline = status?.playersOnline ?? 0;
-
-  const isIntegrityError = Boolean(
-    error &&
-      (error.toLowerCase().includes("sha") ||
-        error.toLowerCase().includes("mismatch") ||
-        error.toLowerCase().includes("checksum") ||
-        error.toLowerCase().includes("поврежд"))
-  );
 
   return (
     <motion.section
       key="main"
-      initial={{ opacity: 0, y: 6 }}
+      initial={skipEnterAnim ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -6 }}
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+      className="flex min-h-0 flex-1 flex-col"
     >
-      <AnimatePresence>
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            className="mb-3 flex shrink-0 flex-col gap-1.5 rounded-xl border px-3.5 py-2.5 backdrop-blur-md"
-            style={{
-              background: "var(--status-danger-bg)",
-              borderColor: "var(--status-danger-border)",
-            }}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div
-                className="flex items-center gap-2 text-[13px] font-bold"
-                style={{ color: "var(--status-danger-text)" }}
-              >
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{isIntegrityError ? labels.errTitleIntegrity : labels.errTitleGeneric}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onRepairRetry}
-                  className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
-                >
-                  {labels.errRepairRetry}
-                </button>
-                {lastGameCrashed && (
-                  <button
-                    type="button"
-                    onClick={onOpenLogsDir}
-                    className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
-                  >
-                    {labels.openLogsFolder}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setErrorDetailsOpen((p) => !p)}
-                  className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-text)]"
-                >
-                  <span>{labels.errTechDetails}</span>
-                  <span
-                    className={`inline-block transition-transform duration-200 ease-[var(--ease-out)] ${
-                      errorDetailsOpen ? "rotate-180" : ""
-                    }`}
-                  >
-                    ▾
-                  </span>
-                </button>
-              </div>
-            </div>
-            <p className="select-text text-[12.5px] leading-snug text-[var(--text-secondary)]">
-              {isIntegrityError ? labels.errBodyIntegrity : error}
-            </p>
-            {errorDetailsOpen && (
-              <div className="select-text mt-0.5 break-all rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
-                {error}
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Bento Grid */}
       <div className="grid min-h-0 flex-1 grid-cols-[1.06fr_1fr] gap-3.5">

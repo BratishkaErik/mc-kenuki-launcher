@@ -4,6 +4,36 @@ import { invoke } from "@tauri-apps/api/core";
 import { API_URL } from "../../config";
 import { LauncherUpdateInfo, NewsItem, ServerStatus } from "../../types";
 
+const FEED_CACHE_KEY = "kenuki_feed_cache_v1";
+
+interface CachedFeed {
+  status: ServerStatus | null;
+  news: NewsItem[];
+}
+
+function readCachedFeed(): CachedFeed {
+  try {
+    const raw = localStorage.getItem(FEED_CACHE_KEY);
+    if (!raw) return { status: null, news: [] };
+    const parsed = JSON.parse(raw) as Partial<CachedFeed>;
+    return {
+      status: parsed.status ?? null,
+      news: Array.isArray(parsed.news) ? parsed.news : [],
+    };
+  } catch {
+    return { status: null, news: [] };
+  }
+}
+
+function writeCachedFeed(patch: Partial<CachedFeed>): void {
+  try {
+    const current = readCachedFeed();
+    localStorage.setItem(FEED_CACHE_KEY, JSON.stringify({ ...current, ...patch }));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 function parseCalVer(ver: string): number[] {
   return ver
     .replace(/^v/i, "")
@@ -32,10 +62,12 @@ function detectPlatform(): "windows" | "macos" | "linux" {
 }
 
 export function useServerFeed() {
-  const [status, setStatus] = useState<ServerStatus | null>(null);
+  const [initialCache] = useState<CachedFeed>(() => readCachedFeed());
+  const [status, setStatus] = useState<ServerStatus | null>(initialCache.status);
   const [statusChecking, setStatusChecking] = useState(false);
+  const [initialStatusReady, setInitialStatusReady] = useState(false);
   const [apiReachable, setApiReachable] = useState(true);
-  const [news, setNews] = useState<NewsItem[]>([]);
+  const [news, setNews] = useState<NewsItem[]>(initialCache.news);
   const [appVersion, setAppVersion] = useState("2026.12.0");
   const [availableUpdate, setAvailableUpdate] = useState<LauncherUpdateInfo | null>(null);
 
@@ -54,6 +86,7 @@ export function useServerFeed() {
       if (data) {
         setStatus(data);
         setApiReachable(true);
+        writeCachedFeed({ status: data });
       } else {
         setStatus(null);
         const reachable = await invoke<boolean>("check_api_reachable").catch(() => false);
@@ -65,6 +98,7 @@ export function useServerFeed() {
       setApiReachable(reachable);
     } finally {
       setStatusChecking(false);
+      setInitialStatusReady(true);
     }
   }, []);
 
@@ -77,6 +111,7 @@ export function useServerFeed() {
         const items: NewsItem[] = Array.isArray(data?.items) ? data.items : [];
         if (items.length > 0) {
           setNews(items);
+          writeCachedFeed({ news: items });
           hasCustomNews = true;
         }
       }
@@ -119,7 +154,10 @@ export function useServerFeed() {
           });
           if (mapped.length >= 4) break;
         }
-        if (!hasCustomNews && mapped.length > 0) setNews(mapped);
+        if (!hasCustomNews && mapped.length > 0) {
+          setNews(mapped);
+          writeCachedFeed({ news: mapped });
+        }
 
         if (!import.meta.env.DEV) {
           const currentVer = await getVersion().catch(() => "2026.12.0");
@@ -153,7 +191,10 @@ export function useServerFeed() {
       .catch(() => {});
 
     void fetchStatus();
-    void fetchNewsOrReleases();
+    // Defer news & launcher update check so first-frame status & UI stay snappy
+    const deferredFeedId = window.setTimeout(() => {
+      void fetchNewsOrReleases();
+    }, 900);
 
     const statusPollId = window.setInterval(() => {
       void fetchStatus();
@@ -164,6 +205,7 @@ export function useServerFeed() {
     }, 5 * 60_000);
 
     return () => {
+      window.clearTimeout(deferredFeedId);
       window.clearInterval(statusPollId);
       window.clearInterval(releasesPollId);
     };
@@ -172,6 +214,7 @@ export function useServerFeed() {
   return {
     status,
     statusChecking,
+    initialStatusReady,
     apiReachable,
     news,
     appVersion,

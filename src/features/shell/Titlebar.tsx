@@ -313,7 +313,7 @@ export function Titlebar({
         <button
           type="button"
           onClick={handleClose}
-          className="grid h-[30px] w-[30px] place-items-center rounded-lg text-[var(--text-secondary)] transition-colors duration-150 hover:bg-rose-500/20 hover:text-rose-400"
+          className="grid h-[30px] w-[30px] place-items-center rounded-lg text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)]"
           aria-label="Close"
         >
           <X className="h-3.5 w-3.5" />

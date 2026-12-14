@@ -19,7 +19,8 @@
         "maximizable": false,
         "minWidth": 700,
         "minHeight": 500,
-        "decorations": false
+        "decorations": false,
+        "visible": false
       }
     ],
     "security": {

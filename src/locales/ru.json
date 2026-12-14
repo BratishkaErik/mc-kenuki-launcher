@@ -82,5 +82,9 @@
   "downloadDetailsTitle": "Детали загрузки",
   "networkSpeedLabel": "Скорость сети",
   "diskVerifyLabel": "Проверка файлов",
-  "activeThreadsLabel": "Активные потоки"
+  "activeThreadsLabel": "Активные потоки",
+  "etaSec": "~{{s}} сек",
+  "etaMin": "~{{m}} мин",
+  "etaMinSec": "~{{m}} мин {{s}} с",
+  "copyPlayerId": "Скопировать ID игрока"
 }

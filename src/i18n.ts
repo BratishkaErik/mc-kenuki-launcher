@@ -107,6 +107,7 @@ export function useLauncherCopy(lang: LangCode) {
       playerIdLabel: tr("playerIdLabel"),
       copy: tr("copy"),
       copied: tr("copied"),
+      copyPlayerId: tr("copyPlayerId"),
       versionLabel: tr("versionLabel"),
       errTitleIntegrity: tr("errTitleIntegrity"),
       errTitleGeneric: tr("errTitleGeneric"),
@@ -126,6 +127,9 @@ export function useLauncherCopy(lang: LangCode) {
       networkSpeedLabel: tr("networkSpeedLabel"),
       diskVerifyLabel: tr("diskVerifyLabel"),
       activeThreadsLabel: tr("activeThreadsLabel"),
+      etaSec: (s: number) => tr("etaSec", { s }),
+      etaMin: (m: number) => tr("etaMin", { m }),
+      etaMinSec: (m: number, s: number) => tr("etaMinSec", { m, s }),
     };
   }, [instance, lang, t]);
 }

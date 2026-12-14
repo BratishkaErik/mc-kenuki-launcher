@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, ChevronDown, Copy, ExternalLink, Globe } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  Copy,
+  ExternalLink,
+  Globe,
+  Moon,
+  RefreshCw,
+  Sun,
+  SunMoon,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
 import { LauncherSession, LauncherSettings } from "../../types";
@@ -31,6 +42,7 @@ interface SettingsViewProps {
     playerIdLabel: string;
     copy: string;
     copied: string;
+    copyPlayerId: string;
     versionLabel: string;
     checkUpdates: string;
     checkingUpdates: string;
@@ -96,22 +108,25 @@ export function SettingsView({
 
   return (
     <motion.section
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-      className={`flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-1 ${
-        isStandalone ? "h-screen bg-[var(--win-bg)] p-5 text-[var(--text-primary)]" : ""
+      initial={isStandalone ? false : { opacity: 0, scale: 0.98, y: 10 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.98, y: 10 }}
+      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+      className={`flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto ${
+        isStandalone
+          ? "h-screen p-5 pr-4 text-[var(--text-primary)]"
+          : "rounded-2xl border border-[var(--win-border)] p-4 shadow-2xl backdrop-blur-2xl"
       }`}
+      style={{ background: "var(--win-popover)" }}
     >
       {!isStandalone && (
         <div className="flex items-center justify-between">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-secondary)] transition-colors duration-150 hover:text-[var(--text-primary)]"
+            className="group inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-secondary)] transition-colors duration-150 hover:text-[var(--text-primary)]"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 transition-transform duration-200 ease-[var(--ease-out)] group-hover:-translate-x-0.5" />
             <span>{labels.backToLaunch}</span>
           </button>
 
@@ -119,10 +134,10 @@ export function SettingsView({
             <button
               type="button"
               onClick={onPopOut}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
+              className="group inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
             >
               <span>{labels.popOutWindow}</span>
-              <ExternalLink className="h-3 w-3" />
+              <ExternalLink className="h-3 w-3 opacity-75 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </button>
           )}
         </div>
@@ -138,21 +153,32 @@ export function SettingsView({
             {(settings.ramMb / 1024).toFixed(1)} ГБ
           </span>
         </div>
-        <div className="flex gap-2">
-          {RAM_PRESETS.map((p) => (
-            <button
-              key={p.mb}
-              type="button"
-              onClick={() => onUpdate({ ramMb: p.mb })}
-              className={`rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold transition-colors duration-150 ${
-                settings.ramMb === p.mb
-                  ? "border-[var(--accent-text)] bg-[rgba(var(--accent-rgb),0.15)] text-[var(--accent-text)]"
-                  : "border-[var(--win-border)] bg-[var(--pill-bg)] text-[var(--text-secondary)] hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
+        <div className="inline-flex gap-1 self-start rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] p-1">
+          {RAM_PRESETS.map((p) => {
+            const active = settings.ramMb === p.mb;
+            return (
+              <motion.button
+                key={p.mb}
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                onClick={() => onUpdate({ ramMb: p.mb })}
+                className={`relative rounded-lg px-3 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
+                  active
+                    ? "text-[var(--accent-text)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId={`ram-pill-${isStandalone ? "win" : "main"}`}
+                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute inset-0 rounded-lg bg-[var(--win-popover)] shadow-sm"
+                  />
+                )}
+                <span className="relative z-10">{p.label}</span>
+              </motion.button>
+            );
+          })}
         </div>
         {(() => {
           const ramPct = Math.max(0, Math.min(100, ((settings.ramMb - 2048) / (16384 - 2048)) * 100));
@@ -189,62 +215,118 @@ export function SettingsView({
         })()}
       </div>
 
-      {/* Theme */}
+      {/* Theme (Segmented Control with Icons) */}
       <div className="flex items-center justify-between border-t border-[var(--win-border)] pt-2.5">
         <span className="text-[14px] font-semibold text-[var(--text-primary)]">
           {labels.themeTitle}
         </span>
-        <div className="flex gap-2">
+        <div className="flex gap-1 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] p-1">
           {(
             [
-              ["auto", labels.themeAuto],
-              ["dark", labels.themeDark],
-              ["light", labels.themeLight],
+              { mode: "auto", text: labels.themeAuto, Icon: SunMoon },
+              { mode: "dark", text: labels.themeDark, Icon: Moon },
+              { mode: "light", text: labels.themeLight, Icon: Sun },
             ] as const
-          ).map(([mode, text]) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => onUpdate({ themeMode: mode })}
-              className={`rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold transition-colors duration-150 ${
-                settings.themeMode === mode
-                  ? "border-[var(--accent-text)] bg-[rgba(var(--accent-rgb),0.15)] text-[var(--accent-text)]"
-                  : "border-[var(--win-border)] bg-[var(--pill-bg)] text-[var(--text-secondary)] hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {text}
-            </button>
-          ))}
+          ).map(({ mode, text, Icon }) => {
+            const active = settings.themeMode === mode;
+            return (
+              <motion.button
+                key={mode}
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                onClick={() => onUpdate({ themeMode: mode })}
+                className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
+                  active
+                    ? "text-[var(--accent-text)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId={`theme-pill-${isStandalone ? "win" : "main"}`}
+                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute inset-0 rounded-lg bg-[var(--win-popover)] shadow-sm"
+                  />
+                )}
+                <Icon className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                <span className="relative z-10">{text}</span>
+              </motion.button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Atmosphere / Palette */}
+      {/* Atmosphere / Palette (Color Swatch Orbs + Ambient Glow) */}
       <div className="flex items-center justify-between border-t border-[var(--win-border)] pt-2.5">
         <span className="text-[14px] font-semibold text-[var(--text-primary)]">
           {labels.paletteTitle}
         </span>
-        <div className="flex gap-2">
+        <div className="flex gap-1 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] p-1">
           {(
             [
-              ["auto", labels.paletteAuto],
-              ["emerald", labels.paletteEmerald],
-              ["amber", labels.paletteAmber],
-              ["amethyst", labels.paletteAmethyst],
+              {
+                mode: "auto",
+                text: labels.paletteAuto,
+                orb: "conic-gradient(from 135deg, #10b981, #f59e0b, #a855f7, #10b981)",
+                glow: "rgba(var(--accent-rgb), 0.45)",
+              },
+              {
+                mode: "emerald",
+                text: labels.paletteEmerald,
+                orb: "linear-gradient(135deg, #10b981, #06b6d4)",
+                glow: "rgba(16, 185, 129, 0.48)",
+              },
+              {
+                mode: "amber",
+                text: labels.paletteAmber,
+                orb: "linear-gradient(135deg, #f59e0b, #ea580c)",
+                glow: "rgba(245, 158, 11, 0.48)",
+              },
+              {
+                mode: "amethyst",
+                text: labels.paletteAmethyst,
+                orb: "linear-gradient(135deg, #a855f7, #ec4899)",
+                glow: "rgba(168, 85, 247, 0.48)",
+              },
             ] as const
-          ).map(([mode, text]) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => onUpdate({ paletteMode: mode })}
-              className={`rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold transition-colors duration-150 ${
-                settings.paletteMode === mode
-                  ? "border-[var(--accent-text)] bg-[rgba(var(--accent-rgb),0.15)] text-[var(--accent-text)]"
-                  : "border-[var(--win-border)] bg-[var(--pill-bg)] text-[var(--text-secondary)] hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {text}
-            </button>
-          ))}
+          ).map(({ mode, text, orb, glow }) => {
+            const active = settings.paletteMode === mode;
+            return (
+              <motion.button
+                key={mode}
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                onClick={() => onUpdate({ paletteMode: mode })}
+                className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
+                  active
+                    ? "text-[var(--accent-text)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId={`palette-pill-${isStandalone ? "win" : "main"}`}
+                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute inset-0 rounded-lg bg-[var(--win-popover)]"
+                    style={{
+                      boxShadow: `0 0 14px -3px ${glow}`,
+                    }}
+                  />
+                )}
+                <span
+                  className={`relative z-10 h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200 ${
+                    active ? "scale-110" : "opacity-85"
+                  }`}
+                  style={{
+                    background: orb,
+                    boxShadow: active ? `0 0 8px ${glow}` : undefined,
+                  }}
+                  aria-hidden="true"
+                />
+                <span className="relative z-10">{text}</span>
+              </motion.button>
+            );
+          })}
         </div>
       </div>
 
@@ -340,27 +422,37 @@ export function SettingsView({
 
         <div className="flex flex-col gap-1.5 text-[12px] text-[var(--text-muted)]">
           {session && (
-            <div className="flex items-center justify-between gap-3">
-              <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-                <span>{labels.playerIdLabel}:</span>
-                <span className="select-text truncate tabular-nums text-[var(--text-secondary)]">
-                  {session.dashedUuid}
-                </span>
+            <div className="flex items-center gap-2">
+              <span className="shrink-0 whitespace-nowrap">{labels.playerIdLabel}:</span>
+              <span className="select-text truncate tabular-nums font-medium text-[var(--text-secondary)]">
+                {session.dashedUuid}
               </span>
               <button
                 type="button"
                 onClick={handleCopyUuid}
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-text)]"
+                aria-label={copied ? labels.copied : labels.copyPlayerId}
+                title={copied ? labels.copied : labels.copyPlayerId}
+                className={`inline-flex min-w-[92px] shrink-0 items-center justify-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                  copied
+                    ? "bg-[rgba(var(--accent-rgb),0.14)] text-[var(--accent-text)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
+                }`}
               >
                 {copied ? (
-                  <Check className="h-3 w-3 text-[var(--accent-text)]" />
+                  <>
+                    <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{labels.copied}</span>
+                  </>
                 ) : (
-                  <Copy className="h-3 w-3" />
+                  <>
+                    <Copy className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{labels.copy}</span>
+                  </>
                 )}
-                <span className={copied ? "text-[var(--accent-text)]" : ""}>
-                  {copied ? labels.copied : labels.copy}
-                </span>
               </button>
+              <span className="sr-only" aria-live="polite">
+                {copied ? labels.copied : ""}
+              </span>
             </div>
           )}
           <div className="flex items-center justify-between gap-3 tabular-nums">
@@ -369,11 +461,13 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={onOpenDevSimulator}
-                  className="whitespace-nowrap rounded-md border border-[var(--win-border)] bg-[var(--pill-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--pill-hover)]"
+                  className="whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--pill-hover)]"
                 >
                   Dev Simulator (Ctrl+Shift+D)
                 </button>
               )}
+            </div>
+            <div className="ml-auto flex items-center gap-2.5">
               {onCheckUpdates && (
                 <button
                   type="button"
@@ -391,20 +485,27 @@ export function SettingsView({
                       setCheckingUpdates(false);
                     }
                   }}
-                  className="whitespace-nowrap rounded-md border border-[var(--win-border)] bg-[var(--pill-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                  className="group inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--accent-text)] disabled:opacity-50"
                 >
-                  {checkingUpdates
-                    ? labels.checkingUpdates
-                    : upToDateNotice
-                      ? labels.upToDate
-                      : labels.checkUpdates}
+                  <RefreshCw
+                    className={`h-3 w-3 transition-transform duration-300 ${
+                      checkingUpdates ? "animate-spin" : "group-hover:rotate-90"
+                    }`}
+                  />
+                  <span>
+                    {checkingUpdates
+                      ? labels.checkingUpdates
+                      : upToDateNotice
+                        ? labels.upToDate
+                        : labels.checkUpdates}
+                  </span>
                 </button>
               )}
+              <span className="whitespace-nowrap text-[11px] text-[var(--text-muted)]">
+                {labels.versionLabel} {appVersion}
+                {import.meta.env.DEV ? " (dev)" : ""}
+              </span>
             </div>
-            <span className="ml-auto whitespace-nowrap">
-              {labels.versionLabel} {appVersion}
-              {import.meta.env.DEV ? " (dev)" : ""}
-            </span>
           </div>
         </div>
       </div>

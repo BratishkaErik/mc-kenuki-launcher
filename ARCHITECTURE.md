@@ -31,11 +31,17 @@
 
 ---
 
-## 3. Ключевые UX-инварианты (не ломать при доработках)
+## 3. Ключевые UX-инварианты и документация
 
-1. **Никаких точек-разделителей (`·`)** в метриках и статусах — используем отступы, вертикальные разделители или иконки, все числовые метрики с `tabular-nums`.
-2. **Без UAC при установке и обновлении:** `installMode: "currentUser"` + тихий NSIS `/S` в `download_and_run_update`.
-3. **Десктопная гигиена:** `user-select: none` глобально (`.select-text` только на ошибках, путях, UUID и тексте новостей), отключённое контекстное меню браузера в продакшене (`Shift+ПКМ` в `DEV`).
-4. **Три окна и синхронизация:** `main`, `settings-window` (`/?settings=1`), `dev-simulator` (`/?dev=1`). Все новые окна должны быть прописаны в `src-tauri/capabilities/default.json`.
-5. **Обновления в `DEV`:** при `import.meta.env.DEV` автопроверка обновлений молчит; для проверки UI используйте **Dev Simulator (`Ctrl+Shift+D`) → 8. Доступно обновление**.
-6. **Локализация:** только через JSON-словари (`src/locales/*.json` для `react-i18next`, `src-tauri/locales/*.json` для `rust-i18n`).
+Подробные правила дизайна, UX-выборы и пройденные ограничения WebView2 вынесены в:
+* [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — цветовые токены, 3 этажа глубины, 4 уровня иерархии кнопок, контраст.
+* [`docs/UX_LESSONS_AND_CHOICES.md`](docs/UX_LESSONS_AND_CHOICES.md) — SWR-старт, 3D Canvas интро, Overlay Sheet Настроек, ошибка над `LaunchDock`, ETA по EMA.
+
+Ключевые инварианты (не ломать при доработках):
+1. **Никаких точек-разделителей (`·`)** в метриках и статусах — используем отступы, `|` или иконки, все числа с `tabular-nums`.
+2. **Семантические цвета вместо Tailwind-хардкода:** только CSS-токены (`--accent-text`, `--accent-ink`, `--status-danger-*`, `--status-warn-text`, `--win-popover`), никаких `text-rose-*` / `text-amber-*`.
+3. **Старт без мигания:** `"visible": false` в `tauri.conf.json` + `getCurrentWindow().show()` после первого кадра; SWR (`kenuki_feed_cache_v1`) для сессии; [`BlueprintCubeCanvas.tsx`](src/features/auth/BlueprintCubeCanvas.tsx) для первого входа; deferred-проверки обновлений и профиля.
+4. **Пространственная целостность:** Настройки открываются как pre-warmed Overlay Sheet поверх Главной; ошибки запуска показываются над `LaunchDock` без сдвига карточек.
+5. **Без UAC при установке и обновлении:** `installMode: "currentUser"` + тихий NSIS `/S` в `download_and_run_update`.
+6. **Десктопная гигиена и окна:** `user-select: none` глобально (`.select-text` на ошибках, путях, UUID и новостях), три окна (`main`, `/?settings=1`, `/?dev=1` в `src-tauri/capabilities/default.json`), обновления в `DEV` проверяются через **Dev Simulator (`Ctrl+Shift+D`)**.
+7. **Локализация:** только через JSON-словари (`src/locales/*.json` для `react-i18next`, `src-tauri/locales/*.json` для `rust-i18n`).

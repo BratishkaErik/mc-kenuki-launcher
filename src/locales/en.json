@@ -80,5 +80,9 @@
   "downloadDetailsTitle": "Download details",
   "networkSpeedLabel": "Network speed",
   "diskVerifyLabel": "Verifying files",
-  "activeThreadsLabel": "Active transfers"
+  "activeThreadsLabel": "Active transfers",
+  "etaSec": "~{{s}}s",
+  "etaMin": "~{{m}}m",
+  "etaMinSec": "~{{m}}m {{s}}s",
+  "copyPlayerId": "Copy player ID"
 }
