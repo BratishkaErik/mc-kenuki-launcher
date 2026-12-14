@@ -32,6 +32,9 @@ interface SettingsViewProps {
     copy: string;
     copied: string;
     versionLabel: string;
+    checkUpdates: string;
+    checkingUpdates: string;
+    upToDate: string;
   };
   onBack: () => void;
   onPopOut?: () => void;
@@ -39,6 +42,7 @@ interface SettingsViewProps {
   onUpdate: (patch: Partial<LauncherSettings>) => void;
   onOpenGameDir: () => void;
   onVerifyFiles: () => void;
+  onCheckUpdates?: () => Promise<boolean>;
   onOpenDevSimulator?: () => void;
 }
 
@@ -62,10 +66,13 @@ export function SettingsView({
   onUpdate,
   onOpenGameDir,
   onVerifyFiles,
+  onCheckUpdates,
   onOpenDevSimulator,
 }: SettingsViewProps) {
   const [langOpen, setLangOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [upToDateNotice, setUpToDateNotice] = useState(false);
   const langRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -357,6 +364,32 @@ export function SettingsView({
                 className="rounded-md border border-[var(--win-border)] bg-[var(--pill-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--pill-hover)]"
               >
                 Dev Simulator (Ctrl+Shift+D)
+              </button>
+            )}
+            {onCheckUpdates && (
+              <button
+                type="button"
+                disabled={checkingUpdates}
+                onClick={async () => {
+                  setCheckingUpdates(true);
+                  setUpToDateNotice(false);
+                  try {
+                    const found = await onCheckUpdates();
+                    if (!found) {
+                      setUpToDateNotice(true);
+                      setTimeout(() => setUpToDateNotice(false), 3000);
+                    }
+                  } finally {
+                    setCheckingUpdates(false);
+                  }
+                }}
+                className="rounded-md border border-[var(--win-border)] bg-[var(--pill-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
+              >
+                {checkingUpdates
+                  ? labels.checkingUpdates
+                  : upToDateNotice
+                    ? labels.upToDate
+                    : labels.checkUpdates}
               </button>
             )}
             <span>

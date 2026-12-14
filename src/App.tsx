@@ -288,7 +288,8 @@ export default function App() {
     }
   }, []);
 
-  const fetchNewsOrReleases = useCallback(async () => {
+  const fetchNewsOrReleases = useCallback(async (): Promise<boolean> => {
+    let hasCustomNews = false;
     try {
       const res = await fetch("https://mc.kenuki.dev/api/news?limit=5");
       if (res.ok) {
@@ -296,7 +297,7 @@ export default function App() {
         const items: NewsItem[] = Array.isArray(data?.items) ? data.items : [];
         if (items.length > 0) {
           setNews(items);
-          return;
+          hasCustomNews = true;
         }
       }
     } catch {
@@ -342,7 +343,7 @@ export default function App() {
           });
           if (mapped.length >= 4) break;
         }
-        if (mapped.length > 0) setNews(mapped);
+        if (!hasCustomNews && mapped.length > 0) setNews(mapped);
 
         // Check if any asset matches current platform and has newer CalVer
         const currentVer = await getVersion().catch(() => "2026.12.0");
@@ -359,13 +360,14 @@ export default function App() {
               url,
               sha256: typeof r.sha256 === "string" ? r.sha256 : null,
             });
-            break;
+            return true;
           }
         }
       }
     } catch {
       // Leave empty if offline
     }
+    return false;
   }, []);
 
   useEffect(() => {
@@ -669,6 +671,7 @@ export default function App() {
           onUpdate={updateSettings}
           onOpenGameDir={() => void handleOpenGameDir()}
           onVerifyFiles={() => void handleVerifyFiles()}
+          onCheckUpdates={fetchNewsOrReleases}
           onOpenDevSimulator={import.meta.env.DEV ? () => void openDevWindow() : undefined}
         />
       </MotionConfig>
@@ -742,6 +745,7 @@ export default function App() {
                 onUpdate={updateSettings}
                 onOpenGameDir={() => void handleOpenGameDir()}
                 onVerifyFiles={() => void handleVerifyFiles()}
+                onCheckUpdates={fetchNewsOrReleases}
                 onOpenDevSimulator={
                   import.meta.env.DEV ? () => void openDevWindow() : undefined
                 }

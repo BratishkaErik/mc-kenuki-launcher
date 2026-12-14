@@ -119,6 +119,9 @@ export function useLauncherCopy(lang: LangCode) {
       updateAvailable: (ver: string) => tr("updateAvailable", { ver }),
       updateInstall: tr("updateInstall"),
       updateDownloading: (pct: number) => tr("updateDownloading", { pct }),
+      checkUpdates: tr("checkUpdates"),
+      checkingUpdates: tr("checkingUpdates"),
+      upToDate: tr("upToDate"),
     };
   }, [instance, lang, t]);
 }

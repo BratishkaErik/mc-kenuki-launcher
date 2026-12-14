@@ -75,5 +75,8 @@
   "openLogsFolder": "Открыть папку с логами",
   "updateAvailable": "Доступна версия {{ver}}",
   "updateInstall": "Обновить и перезапустить",
-  "updateDownloading": "Загрузка обновления… {{pct}}%"
+  "updateDownloading": "Загрузка обновления… {{pct}}%",
+  "checkUpdates": "Проверить обновления",
+  "checkingUpdates": "Проверка…",
+  "upToDate": "Установлена последняя версия"
 }

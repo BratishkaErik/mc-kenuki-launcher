@@ -73,5 +73,8 @@
   "openLogsFolder": "Open logs folder",
   "updateAvailable": "Update {{ver}} available",
   "updateInstall": "Update and restart",
-  "updateDownloading": "Downloading update… {{pct}}%"
+  "updateDownloading": "Downloading update… {{pct}}%",
+  "checkUpdates": "Check for updates",
+  "checkingUpdates": "Checking…",
+  "upToDate": "Up to date"
 }
