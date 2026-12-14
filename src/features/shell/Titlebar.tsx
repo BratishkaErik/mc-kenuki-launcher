@@ -3,9 +3,10 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ArrowDownToLine, ChevronDown, Globe, LogOut, Minus, Settings, User, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { LANGUAGE_OPTIONS, LangCode } from "../i18n";
-import { LauncherSession, LauncherUpdateInfo } from "../types";
-import { SkinHead } from "./SkinHead";
+import { PROFILE_URL } from "../../config";
+import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
+import { LauncherSession, LauncherUpdateInfo } from "../../types";
+import { SkinHead } from "../auth/SkinHead";
 
 interface TitlebarProps {
   session: LauncherSession | null;
@@ -189,7 +190,7 @@ export function Titlebar({
                       type="button"
                       onClick={() => {
                         setProfileOpen(false);
-                        void openUrl("https://mc.kenuki.dev/profile");
+                        void openUrl(PROFILE_URL);
                       }}
                       className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--pill-hover)]"
                     >

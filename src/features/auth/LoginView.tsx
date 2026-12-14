@@ -1,6 +1,6 @@
 import { LogIn } from "lucide-react";
 import { motion } from "motion/react";
-import { ServerStatus } from "../types";
+import { ServerStatus } from "../../types";
 
 interface LoginViewProps {
   busy: boolean;

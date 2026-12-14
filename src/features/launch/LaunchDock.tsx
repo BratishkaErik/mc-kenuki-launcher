@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, Check, ChevronDown, ChevronUp, Clock, Play, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { ProgressEvent } from "../types";
+import { ProgressEvent } from "../../types";
 
 interface LaunchDockProps {
   busy: boolean;

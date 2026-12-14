@@ -1,4 +1,4 @@
-use crate::models::{data_dir, emit_progress, ProgressEvent, SubTaskProgress};
+use crate::models::{data_dir, emit_progress, make_tasks, ProgressEvent};
 use flate2::read::GzDecoder;
 use std::fs;
 use std::io::Cursor;
@@ -20,28 +20,12 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
                 bytes_done: None,
                 bytes_total: None,
                 speed_bps: None,
-                tasks: Some(vec![
-                    SubTaskProgress {
-                        id: "java".to_string(),
-                        status: "done".to_string(),
-                        detail: "Готово".to_string(),
-                    },
-                    SubTaskProgress {
-                        id: "game".to_string(),
-                        status: "active".to_string(),
-                        detail: "Проверка".to_string(),
-                    },
-                    SubTaskProgress {
-                        id: "mods".to_string(),
-                        status: "pending".to_string(),
-                        detail: "Ожидание".to_string(),
-                    },
-                    SubTaskProgress {
-                        id: "launch".to_string(),
-                        status: "pending".to_string(),
-                        detail: "Ожидание".to_string(),
-                    },
-                ]),
+                tasks: Some(make_tasks(
+                    ("done", "Готово"),
+                    ("active", "Проверка"),
+                    ("pending", "Ожидание"),
+                    ("pending", "Ожидание"),
+                )),
                 ..Default::default()
             },
         );
@@ -57,28 +41,12 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
             bytes_done: None,
             bytes_total: None,
             speed_bps: None,
-            tasks: Some(vec![
-                SubTaskProgress {
-                    id: "java".to_string(),
-                    status: "active".to_string(),
-                    detail: "Загрузка".to_string(),
-                },
-                SubTaskProgress {
-                    id: "game".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-                SubTaskProgress {
-                    id: "mods".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-                SubTaskProgress {
-                    id: "launch".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-            ]),
+            tasks: Some(make_tasks(
+                ("active", "Загрузка"),
+                ("pending", "Ожидание"),
+                ("pending", "Ожидание"),
+                ("pending", "Ожидание"),
+            )),
             ..Default::default()
         },
     );
@@ -133,28 +101,12 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
                     bytes_done: Some(done),
                     bytes_total: total_bytes,
                     speed_bps: Some(speed),
-                    tasks: Some(vec![
-                        SubTaskProgress {
-                            id: "java".to_string(),
-                            status: "active".to_string(),
-                            detail: format!("{pct}%"),
-                        },
-                        SubTaskProgress {
-                            id: "game".to_string(),
-                            status: "pending".to_string(),
-                            detail: "Ожидание".to_string(),
-                        },
-                        SubTaskProgress {
-                            id: "mods".to_string(),
-                            status: "pending".to_string(),
-                            detail: "Ожидание".to_string(),
-                        },
-                        SubTaskProgress {
-                            id: "launch".to_string(),
-                            status: "pending".to_string(),
-                            detail: "Ожидание".to_string(),
-                        },
-                    ]),
+                    tasks: Some(make_tasks(
+                        ("active", format!("{pct}%")),
+                        ("pending", "Ожидание"),
+                        ("pending", "Ожидание"),
+                        ("pending", "Ожидание"),
+                    )),
                     ..Default::default()
                 },
             );
@@ -170,28 +122,12 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
             bytes_done: None,
             bytes_total: None,
             speed_bps: None,
-            tasks: Some(vec![
-                SubTaskProgress {
-                    id: "java".to_string(),
-                    status: "active".to_string(),
-                    detail: "Распаковка".to_string(),
-                },
-                SubTaskProgress {
-                    id: "game".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-                SubTaskProgress {
-                    id: "mods".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-                SubTaskProgress {
-                    id: "launch".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-            ]),
+            tasks: Some(make_tasks(
+                ("active", "Распаковка"),
+                ("pending", "Ожидание"),
+                ("pending", "Ожидание"),
+                ("pending", "Ожидание"),
+            )),
             ..Default::default()
         },
     );
@@ -229,28 +165,12 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
             bytes_done: None,
             bytes_total: None,
             speed_bps: None,
-            tasks: Some(vec![
-                SubTaskProgress {
-                    id: "java".to_string(),
-                    status: "done".to_string(),
-                    detail: "Готово".to_string(),
-                },
-                SubTaskProgress {
-                    id: "game".to_string(),
-                    status: "active".to_string(),
-                    detail: "Проверка".to_string(),
-                },
-                SubTaskProgress {
-                    id: "mods".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-                SubTaskProgress {
-                    id: "launch".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-            ]),
+            tasks: Some(make_tasks(
+                ("done", "Готово"),
+                ("active", "Проверка"),
+                ("pending", "Ожидание"),
+                ("pending", "Ожидание"),
+            )),
             ..Default::default()
         },
     );

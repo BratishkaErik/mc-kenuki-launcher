@@ -1,6 +1,6 @@
 use crate::models::{
-    emit_progress, game_dir, load_cached_manifest, save_cached_manifest, ActiveWorkerProgress,
-    LauncherManifest, ProgressEvent, SubTaskProgress, API_BASE_URL,
+    emit_progress, game_dir, load_cached_manifest, make_tasks, save_cached_manifest,
+    ActiveWorkerProgress, LauncherManifest, ProgressEvent, SubTaskProgress, API_BASE_URL,
 };
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
@@ -315,28 +315,12 @@ fn build_tasks(
     launch_detail: &str,
     mods_status: &str,
 ) -> Vec<SubTaskProgress> {
-    vec![
-        SubTaskProgress {
-            id: "java".to_string(),
-            status: "done".to_string(),
-            detail: java_detail.to_string(),
-        },
-        SubTaskProgress {
-            id: "game".to_string(),
-            status: "done".to_string(),
-            detail: game_detail.to_string(),
-        },
-        SubTaskProgress {
-            id: "mods".to_string(),
-            status: mods_status.to_string(),
-            detail: mods_detail.to_string(),
-        },
-        SubTaskProgress {
-            id: "launch".to_string(),
-            status: "pending".to_string(),
-            detail: launch_detail.to_string(),
-        },
-    ]
+    make_tasks(
+        ("done", java_detail),
+        ("done", game_detail),
+        (mods_status, mods_detail),
+        ("pending", launch_detail),
+    )
 }
 
 async fn ensure_file_sha256(

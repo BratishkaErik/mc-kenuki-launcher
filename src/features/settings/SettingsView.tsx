@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, ExternalLink, Globe } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { LANGUAGE_OPTIONS, LangCode } from "../i18n";
-import { LauncherSession, LauncherSettings } from "../types";
+import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
+import { LauncherSession, LauncherSettings } from "../../types";
 
 interface SettingsViewProps {
   settings: LauncherSettings;

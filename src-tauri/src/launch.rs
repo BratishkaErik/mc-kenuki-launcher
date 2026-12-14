@@ -1,7 +1,8 @@
 use crate::java::resolve_gui_java;
 use crate::models::{
     clear_taskbar_progress, data_dir, emit_progress, game_dir, LauncherManifest, LauncherSession,
-    ProgressEvent, SubTaskProgress,
+    ProgressEvent,
+    make_tasks,
 };
 use serde::Deserialize;
 use std::collections::HashSet;
@@ -185,28 +186,12 @@ pub fn launch_game(
             bytes_done: None,
             bytes_total: None,
             speed_bps: None,
-            tasks: Some(vec![
-                SubTaskProgress {
-                    id: "java".to_string(),
-                    status: "done".to_string(),
-                    detail: "Готово".to_string(),
-                },
-                SubTaskProgress {
-                    id: "game".to_string(),
-                    status: "done".to_string(),
-                    detail: "Готово".to_string(),
-                },
-                SubTaskProgress {
-                    id: "mods".to_string(),
-                    status: "done".to_string(),
-                    detail: "Готово".to_string(),
-                },
-                SubTaskProgress {
-                    id: "launch".to_string(),
-                    status: "active".to_string(),
-                    detail: "Старт".to_string(),
-                },
-            ]),
+            tasks: Some(make_tasks(
+                ("done", "Готово"),
+                ("done", "Готово"),
+                ("done", "Готово"),
+                ("active", "Старт"),
+            )),
             ..Default::default()
         },
     );

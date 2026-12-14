@@ -137,15 +137,34 @@ pub struct ProgressEvent {
     pub active_workers: Option<Vec<ActiveWorkerProgress>>,
 }
 
-impl ProgressEvent {
-    pub fn simple(stage: &str, message: impl Into<String>, percent: u8) -> Self {
-        Self {
-            stage: stage.to_string(),
-            message: message.into(),
-            percent,
-            ..Default::default()
-        }
-    }
+pub fn make_tasks(
+    java: (&str, impl Into<String>),
+    game: (&str, impl Into<String>),
+    mods: (&str, impl Into<String>),
+    launch: (&str, impl Into<String>),
+) -> Vec<SubTaskProgress> {
+    vec![
+        SubTaskProgress {
+            id: "java".to_string(),
+            status: java.0.to_string(),
+            detail: java.1.into(),
+        },
+        SubTaskProgress {
+            id: "game".to_string(),
+            status: game.0.to_string(),
+            detail: game.1.into(),
+        },
+        SubTaskProgress {
+            id: "mods".to_string(),
+            status: mods.0.to_string(),
+            detail: mods.1.into(),
+        },
+        SubTaskProgress {
+            id: "launch".to_string(),
+            status: launch.0.to_string(),
+            detail: launch.1.into(),
+        },
+    ]
 }
 
 pub fn emit_progress(app: &AppHandle, event: ProgressEvent) {

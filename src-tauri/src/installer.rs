@@ -1,4 +1,4 @@
-use crate::models::{emit_progress, game_dir, ProgressEvent, SubTaskProgress};
+use crate::models::{emit_progress, game_dir, make_tasks, ProgressEvent};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -28,28 +28,12 @@ fn emit_game_progress(
             bytes_done: None,
             bytes_total: None,
             speed_bps: None,
-            tasks: Some(vec![
-                SubTaskProgress {
-                    id: "java".to_string(),
-                    status: "done".to_string(),
-                    detail: "Готово".to_string(),
-                },
-                SubTaskProgress {
-                    id: "game".to_string(),
-                    status: game_status.to_string(),
-                    detail: game_detail.into(),
-                },
-                SubTaskProgress {
-                    id: "mods".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-                SubTaskProgress {
-                    id: "launch".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-            ]),
+            tasks: Some(make_tasks(
+                ("done", "Готово"),
+                (game_status, game_detail),
+                ("pending", "Ожидание"),
+                ("pending", "Ожидание"),
+            )),
             ..Default::default()
         },
     );
@@ -405,28 +389,12 @@ async fn ensure_assets(app: &AppHandle, root: &Path, asset_index_id: &str) -> Re
             bytes_done: Some(0),
             bytes_total: Some(total_bytes),
             speed_bps: None,
-            tasks: Some(vec![
-                SubTaskProgress {
-                    id: "java".to_string(),
-                    status: "done".to_string(),
-                    detail: "Готово".to_string(),
-                },
-                SubTaskProgress {
-                    id: "game".to_string(),
-                    status: "active".to_string(),
-                    detail: format!("0/{total_count}"),
-                },
-                SubTaskProgress {
-                    id: "mods".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-                SubTaskProgress {
-                    id: "launch".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-            ]),
+            tasks: Some(make_tasks(
+                ("done", "Готово"),
+                ("active", format!("0/{total_count}")),
+                ("pending", "Ожидание"),
+                ("pending", "Ожидание"),
+            )),
             ..Default::default()
         },
     );
@@ -476,28 +444,12 @@ async fn ensure_assets(app: &AppHandle, root: &Path, asset_index_id: &str) -> Re
                         bytes_done: Some(db.min(total_bytes.max(db))),
                         bytes_total: Some(total_bytes.max(db)),
                         speed_bps: Some(speed),
-                        tasks: Some(vec![
-                            SubTaskProgress {
-                                id: "java".to_string(),
-                                status: "done".to_string(),
-                                detail: "Готово".to_string(),
-                            },
-                            SubTaskProgress {
-                                id: "game".to_string(),
-                                status: "active".to_string(),
-                                detail: format!("{dc}/{total_count}"),
-                            },
-                            SubTaskProgress {
-                                id: "mods".to_string(),
-                                status: "pending".to_string(),
-                                detail: "Ожидание".to_string(),
-                            },
-                            SubTaskProgress {
-                                id: "launch".to_string(),
-                                status: "pending".to_string(),
-                                detail: "Ожидание".to_string(),
-                            },
-                        ]),
+                        tasks: Some(make_tasks(
+                            ("done", "Готово"),
+                            ("active", format!("{dc}/{total_count}")),
+                            ("pending", "Ожидание"),
+                            ("pending", "Ожидание"),
+                        )),
                         ..Default::default()
                     },
                 );

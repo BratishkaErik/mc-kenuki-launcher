@@ -7,8 +7,8 @@ mod models;
 mod sync;
 
 use models::{
-    clear_taskbar_progress, data_dir, emit_progress, game_dir, load_config, save_config,
-    set_taskbar_error, LauncherSession, LauncherSettingsDto, ProgressEvent, SubTaskProgress,
+    clear_taskbar_progress, data_dir, emit_progress, game_dir, load_config, make_tasks,
+    save_config, set_taskbar_error, LauncherSession, LauncherSettingsDto, ProgressEvent,
     API_BASE_URL,
 };
 use sha2::{Digest, Sha256};
@@ -250,28 +250,12 @@ async fn verify_game_files(app: AppHandle) -> Result<(), String> {
             bytes_done: None,
             bytes_total: None,
             speed_bps: None,
-            tasks: Some(vec![
-                SubTaskProgress {
-                    id: "java".to_string(),
-                    status: "active".to_string(),
-                    detail: "Проверка".to_string(),
-                },
-                SubTaskProgress {
-                    id: "game".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-                SubTaskProgress {
-                    id: "mods".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-                SubTaskProgress {
-                    id: "launch".to_string(),
-                    status: "pending".to_string(),
-                    detail: "Ожидание".to_string(),
-                },
-            ]),
+            tasks: Some(make_tasks(
+                ("active", "Проверка"),
+                ("pending", "Ожидание"),
+                ("pending", "Ожидание"),
+                ("pending", "Ожидание"),
+            )),
             ..Default::default()
         },
     );
@@ -304,28 +288,12 @@ async fn verify_game_files(app: AppHandle) -> Result<(), String> {
                     bytes_done: None,
                     bytes_total: None,
                     speed_bps: None,
-                    tasks: Some(vec![
-                        SubTaskProgress {
-                            id: "java".to_string(),
-                            status: "done".to_string(),
-                            detail: "Готово".to_string(),
-                        },
-                        SubTaskProgress {
-                            id: "game".to_string(),
-                            status: "done".to_string(),
-                            detail: "Готово".to_string(),
-                        },
-                        SubTaskProgress {
-                            id: "mods".to_string(),
-                            status: "done".to_string(),
-                            detail: "Готово".to_string(),
-                        },
-                        SubTaskProgress {
-                            id: "launch".to_string(),
-                            status: "done".to_string(),
-                            detail: "Готово".to_string(),
-                        },
-                    ]),
+                    tasks: Some(make_tasks(
+                        ("done", "Готово"),
+                        ("done", "Готово"),
+                        ("done", "Готово"),
+                        ("done", "Готово"),
+                    )),
                     ..Default::default()
                 },
             );
