@@ -248,6 +248,9 @@ pub fn launch_game(
         if let Some(window) = app_handle.get_webview_window("main") {
             let _ = window.show();
             let _ = window.set_focus();
+            if exit_code != 0 && !window.is_focused().unwrap_or(false) {
+                let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
+            }
         }
         let _ = app_handle.emit("launcher-game-exited", exit_code);
     });

@@ -165,6 +165,9 @@ pub fn set_taskbar_error(app: &AppHandle) {
             status: Some(ProgressBarStatus::Error),
             progress: Some(100),
         });
+        if !window.is_focused().unwrap_or(false) {
+            let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
+        }
     }
 }
 
