@@ -426,13 +426,18 @@ async fn download_and_run_update(
         const CREATE_NO_WINDOW: u32 = 0x08000000;
         let current_exe = std::env::current_exe()
             .map_err(|e| format!("Failed to locate launcher executable: {e}"))?;
-        let installer_str = target.to_string_lossy().replace('"', "\"\"");
-        let exe_str = current_exe.to_string_lossy().replace('"', "\"\"");
-        let script = format!(
-            "ping -n 2 127.0.0.1 >nul & \"{installer_str}\" /S & start \"\" \"{exe_str}\""
+        let installer_str = target.to_string_lossy();
+        let exe_str = current_exe.to_string_lossy();
+        // Write a temporary .cmd script so Rust's Command argv quote-escaping
+        // never corrupts cmd.exe's `start ""` syntax (which caused `Cannot find '\\'`).
+        let bat_path = updates_dir.join("apply_update.cmd");
+        let bat_content = format!(
+            "@echo off\r\nping -n 3 127.0.0.1 >nul\r\n\"{installer_str}\" /S\r\nstart \"\" \"{exe_str}\"\r\ndel \"%~f0\"\r\n"
         );
+        fs::write(&bat_path, bat_content)
+            .map_err(|e| format!("Failed to prepare updater script: {e}"))?;
         Command::new("cmd")
-            .args(["/C", &script])
+            .args(["/C", bat_path.to_string_lossy().as_ref()])
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
             .map_err(|e| format!("Failed to start updater: {e}"))?;
