@@ -130,7 +130,9 @@ jobs:
           shared-key: ${{ matrix.name }}
 
       - name: Install frontend dependencies
-        run: npm ci
+        run: |
+          npm install -g pnpm
+          pnpm install --frozen-lockfile
 
       - name: Sync version from resolved tag
         shell: bash
@@ -152,7 +154,7 @@ jobs:
           if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
             export RUSTFLAGS="-C linker=clang -C link-arg=-fuse-ld=mold"
           fi
-          npx tauri build ${{ matrix.tauri_args }}
+          pnpm exec tauri build ${{ matrix.tauri_args }}
 
       - name: Collect bundle artifacts
         shell: bash

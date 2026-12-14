@@ -7,6 +7,7 @@
   "onlineLine": "{{online}} of {{max}} players online",
   "onlineBadge": "{{online}} / {{max}} online",
   "serverOffline": "Server unreachable",
+  "serverStatusOffline": "Offline",
   "serverOfflineSub": "Offline launch available",
   "retry": "Retry",
   "worldMap": "World Map",

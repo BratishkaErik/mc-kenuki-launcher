@@ -286,33 +286,22 @@ export function LaunchDock({
             </div>
 
             {gameRunning ? (
-              <div className="flex items-center gap-2">
-                <div
-                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--win-border)] px-4 py-2 text-[13px] font-semibold"
+              onStopGame && (
+                <button
+                  type="button"
+                  disabled={stoppingGame}
+                  onClick={onStopGame}
+                  className="cta-sheen inline-flex items-center gap-2 rounded-xl border px-5 py-2.5 text-[14px] font-bold leading-5 transition-all duration-150 hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
                   style={{
-                    background: "var(--status-ok-bg)",
-                    color: "var(--status-ok-text)",
+                    background: "var(--status-danger-bg)",
+                    borderColor: "var(--status-danger-border)",
+                    color: "var(--status-danger-text)",
                   }}
                 >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ background: "var(--status-ok-text)" }}
-                    aria-hidden="true"
-                  />
-                  <span>{labels.gameRunningTitle}</span>
-                </div>
-                {onStopGame && (
-                  <button
-                    type="button"
-                    disabled={stoppingGame}
-                    onClick={onStopGame}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-2 text-[13px] font-semibold text-[var(--text-secondary)] transition-all duration-150 hover:border-[var(--status-danger-border)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)] active:scale-[0.97] disabled:opacity-50"
-                  >
-                    <Square className="h-3 w-3 fill-current" />
-                    <span>{stoppingGame ? labels.stoppingGame : labels.stopGame}</span>
-                  </button>
-                )}
-              </div>
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                  <span>{stoppingGame ? labels.stoppingGame : labels.stopGame}</span>
+                </button>
+              )
             ) : (
               <div className="relative inline-flex items-stretch">
                 <div

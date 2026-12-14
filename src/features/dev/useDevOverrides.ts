@@ -2,35 +2,57 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { DOWNLOAD_URL } from "../../config";
 import {
+  CrashDiagnosis,
   LauncherSession,
   LauncherUpdateInfo,
   ProgressEvent,
   ServerStatus,
 } from "../../types";
-import { DEV_CHANNEL_NAME, DevScenario } from "./DevSimulator";
+import {
+  DEFAULT_DEV_SIM_STATE,
+  DEV_CHANNEL_NAME,
+  DevSimState,
+} from "./DevSimulator";
 
 interface DevOverrideInputs {
   isDevWindow: boolean;
   session: LauncherSession | null;
   status: ServerStatus | null;
+  apiReachable: boolean;
   busy: boolean;
+  gameRunning: boolean;
   progress: ProgressEvent | null;
   error: string | null;
+  lastGameCrashed: boolean;
+  crashDiagnosis: CrashDiagnosis | null;
   availableUpdate: LauncherUpdateInfo | null;
+  updateProgress: number | null;
+  updateVersion: string | null;
   onScenarioChange: () => void;
 }
+
+const MOCK_NAMES = [
+  "Kenuki", "thejustrusik", "AlexCraft", "Mila", "Danya", "Stas",
+  "Max", "Kira", "Leo", "Nika", "Vlad", "Tim", "Oleg", "Mira",
+];
 
 export function useDevOverrides({
   isDevWindow,
   session,
   status,
+  apiReachable,
   busy,
+  gameRunning,
   progress,
   error,
+  lastGameCrashed,
+  crashDiagnosis,
   availableUpdate,
+  updateProgress,
+  updateVersion,
   onScenarioChange,
 }: DevOverrideInputs) {
-  const [devScenario, setDevScenario] = useState<DevScenario>("real");
+  const [devState, setDevState] = useState<DevSimState>(DEFAULT_DEV_SIM_STATE);
 
   const openDevWindow = useCallback(async () => {
     if (!import.meta.env.DEV) return;
@@ -43,10 +65,10 @@ export function useDevOverrides({
       new WebviewWindow("dev-simulator", {
         url: "/?dev=1",
         title: "KenukiMC Dev Simulator",
-        width: 350,
-        height: 455,
-        minWidth: 310,
-        minHeight: 380,
+        width: 360,
+        height: 470,
+        minWidth: 320,
+        minHeight: 400,
         resizable: true,
         alwaysOnTop: true,
       });
@@ -64,24 +86,31 @@ export function useDevOverrides({
       }
     };
     window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isDevWindow, openDevWindow]);
 
-    const ch = new BroadcastChannel(DEV_CHANNEL_NAME);
-    ch.onmessage = (e: MessageEvent<{ scenario?: DevScenario }>) => {
-      if (e.data?.scenario) {
-        setDevScenario(e.data.scenario);
-        onScenarioChange();
-      }
-    };
+  useEffect(() => {
+    if (!import.meta.env.DEV || isDevWindow) return;
+    let ch: BroadcastChannel | null = null;
+    try {
+      ch = new BroadcastChannel(DEV_CHANNEL_NAME);
+      ch.onmessage = (ev) => {
+        if (ev.data?.state) {
+          setDevState(ev.data.state as DevSimState);
+          onScenarioChange();
+        }
+      };
+    } catch {
+      // Ignore outside browser/Tauri BroadcastChannel
+    }
+    return () => ch?.close();
+  }, [isDevWindow, onScenarioChange]);
 
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      ch.close();
-    };
-  }, [isDevWindow, onScenarioChange, openDevWindow]);
+  const active = import.meta.env.DEV && devState.enabled;
 
   const effectiveSession: LauncherSession | null = useMemo(() => {
-    if (!import.meta.env.DEV || devScenario === "real") return session;
-    if (devScenario === "login") return null;
+    if (!active) return session;
+    if (devState.screen === "login") return null;
     return (
       session ?? {
         accessToken: "dev-token",
@@ -94,25 +123,23 @@ export function useDevOverrides({
         expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
       }
     );
-  }, [session, devScenario]);
+  }, [active, session, devState.screen]);
 
   const effectiveStatus: ServerStatus | null = useMemo(() => {
-    if (!import.meta.env.DEV || devScenario === "real") return status;
-    if (devScenario === "offline") return null;
-    const countMap: Partial<Record<DevScenario, number>> = {
-      login: 4,
-      main_0: 0,
-      main_4: 4,
-      main_14: 14,
-      downloading: 4,
-      error: 4,
-      update: 4,
-    };
-    const count = countMap[devScenario] ?? 4;
-    const mockNames = [
-      "Kenuki", "thejustrusik", "AlexCraft", "Mila", "Danya", "Stas",
-      "Max", "Kira", "Leo", "Nika", "Vlad", "Tim", "Oleg", "Mira",
-    ];
+    if (!active) return status;
+    if (devState.server === "unreachable") return null;
+    if (devState.server === "offline") {
+      return {
+        online: false,
+        playersOnline: 0,
+        maxPlayers: 100,
+        tps: 0,
+        minecraftVersion: status?.minecraftVersion ?? "1.21.1",
+        loaderVersion: status?.loaderVersion ?? "21.1.209",
+        players: [],
+      };
+    }
+    const count = devState.players;
     return {
       online: true,
       playersOnline: count,
@@ -120,18 +147,22 @@ export function useDevOverrides({
       tps: 20.0,
       minecraftVersion: status?.minecraftVersion ?? "1.21.1",
       loaderVersion: status?.loaderVersion ?? "21.1.209",
-      players: mockNames.slice(0, count).map((name, idx) => ({
+      players: MOCK_NAMES.slice(0, count).map((name, idx) => ({
         uuid: `00000000-0000-0000-0000-${String(idx + 1).padStart(12, "0")}`,
         username: name,
       })),
     };
-  }, [status, devScenario]);
+  }, [active, status, devState.server, devState.players]);
 
-  const effectiveBusy =
-    import.meta.env.DEV && devScenario === "downloading" ? true : busy;
+  const effectiveApiReachable = active
+    ? devState.server !== "unreachable"
+    : apiReachable;
+
+  const effectiveBusy = active ? devState.dock === "downloading" : busy;
+  const effectiveGameRunning = active ? devState.dock === "running" : gameRunning;
 
   const effectiveProgress: ProgressEvent | null =
-    import.meta.env.DEV && devScenario === "downloading"
+    active && devState.dock === "downloading"
       ? {
           stage: "sync",
           message: "Загрузка сборки (24 из 40)",
@@ -168,12 +199,27 @@ export function useDevOverrides({
       : progress;
 
   const effectiveError =
-    import.meta.env.DEV && devScenario === "error"
+    active && devState.dock === "error"
       ? "SHA-256 mismatch for authlib-injector.jar: expected bab07152..., got 3bc9ebdc..."
       : error;
 
+  const effectiveLastGameCrashed = active
+    ? devState.dock === "crash"
+    : lastGameCrashed;
+
+  const effectiveCrashDiagnosis: CrashDiagnosis | null =
+    active && devState.dock === "crash"
+      ? {
+          code: "out_of_memory",
+          actionKind: "increase_ram",
+          exitCode: -1,
+          snippet:
+            "java.lang.OutOfMemoryError: Java heap space\n\tat net.minecraft.client.Minecraft.runTick(Minecraft.java:1042)",
+        }
+      : crashDiagnosis;
+
   const effectiveUpdate: LauncherUpdateInfo | null =
-    import.meta.env.DEV && devScenario === "update"
+    active && (devState.update === "available" || devState.update === "updating")
       ? {
           version: "2026.12.9",
           filename: "KenukiMC-Launcher-2026.12.9-windows-x64-setup.exe",
@@ -182,14 +228,27 @@ export function useDevOverrides({
         }
       : availableUpdate;
 
+  const effectiveUpdateProgress: number | null =
+    active && devState.update === "updating" ? 64 : updateProgress;
+
+  const effectiveUpdateVersion: string | null =
+    active && devState.update === "updating" ? "2026.12.9" : updateVersion;
+
   return {
-    devScenario,
+    devActive: active,
+    devState,
     openDevWindow,
     effectiveSession,
     effectiveStatus,
+    effectiveApiReachable,
     effectiveBusy,
+    effectiveGameRunning,
     effectiveProgress,
     effectiveError,
+    effectiveLastGameCrashed,
+    effectiveCrashDiagnosis,
     effectiveUpdate,
+    effectiveUpdateProgress,
+    effectiveUpdateVersion,
   };
 }

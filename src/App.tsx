@@ -91,22 +91,35 @@ export default function App() {
 
   const handleCloseSettings = useCallback(() => setShowSettings(false), []);
   const {
-    devScenario,
+    devActive,
+    devState,
     openDevWindow,
     effectiveSession,
     effectiveStatus,
+    effectiveApiReachable,
     effectiveBusy,
+    effectiveGameRunning,
     effectiveProgress,
     effectiveError,
+    effectiveLastGameCrashed,
+    effectiveCrashDiagnosis,
     effectiveUpdate,
+    effectiveUpdateProgress,
+    effectiveUpdateVersion,
   } = useDevOverrides({
     isDevWindow,
     session,
     status,
+    apiReachable,
     busy: authBusy || launchBusy,
+    gameRunning,
     progress,
     error: authError ?? launchError ?? updateError,
+    lastGameCrashed,
+    crashDiagnosis,
     availableUpdate,
+    updateProgress,
+    updateVersion,
     onScenarioChange: handleCloseSettings,
   });
 
@@ -163,7 +176,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [showSettings]);
 
-  const isBootWaiting = !authReady && !hasSessionHint && devScenario === "real";
+  const isBootWaiting = !authReady && !hasSessionHint && !devActive;
 
   const currentScreen: "boot" | "login" | "main" =
     isBootWaiting ? "boot" : !effectiveSession ? "login" : "main";
@@ -190,7 +203,7 @@ export default function App() {
           screen={showSettings ? "settings" : currentScreen === "boot" ? "login" : currentScreen}
           lang={lang}
           availableUpdate={effectiveUpdate}
-          updateProgress={updateProgress}
+          updateProgress={effectiveUpdateProgress}
           labels={t}
           onToggleSettings={(popOut) => {
             if (popOut) {
@@ -230,6 +243,7 @@ export default function App() {
                   skipEnterAnim={hasSessionHint}
                   status={effectiveStatus}
                   statusChecking={statusChecking}
+                  apiReachable={effectiveApiReachable}
                   news={news}
                   lang={lang}
                   labels={t}
@@ -243,17 +257,17 @@ export default function App() {
           {currentScreen === "main" && (
             <LaunchDock
               busy={effectiveBusy}
-              gameRunning={gameRunning}
+              gameRunning={effectiveGameRunning}
               stoppingGame={stoppingGame}
               serverOnline={Boolean(effectiveStatus?.online)}
-              apiReachable={apiReachable || Boolean(effectiveStatus)}
-              hasOfflineClient={hasOffline || (import.meta.env.DEV && devScenario === "offline")}
+              apiReachable={effectiveApiReachable || Boolean(effectiveStatus)}
+              hasOfflineClient={hasOffline || (devActive && devState.server === "unreachable")}
               lastLaunchedAt={settings.lastLaunchedAt}
               lang={lang}
               progress={effectiveProgress}
               error={effectiveError}
-              lastGameCrashed={lastGameCrashed}
-              crashDiagnosis={crashDiagnosis}
+              lastGameCrashed={effectiveLastGameCrashed}
+              crashDiagnosis={effectiveCrashDiagnosis}
               currentRamMb={settings.ramMb}
               labels={t}
               onPlay={(connect) => void play(settings.ramMb, connect)}
@@ -341,61 +355,64 @@ export default function App() {
               </motion.div>
             </motion.div>
           )}
-          {/* In-App Self-Update Scene (breathing cube + live progress bar) */}
-          <AnimatePresence>
-            {updateProgress !== null && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 px-8 text-center backdrop-blur-xl"
-                style={{ background: "var(--win-popover)" }}
-              >
-                <motion.div
-                  animate={{ scale: [1, 1.05, 1] }}
-                  transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
-                  className="grid h-[76px] w-[76px] place-items-center rounded-[20px] p-2.5"
-                  style={{
-                    background:
-                      "linear-gradient(135deg, rgba(var(--accent-rgb), 0.18), rgba(var(--accent2-rgb), 0.12))",
-                    border: "1.5px solid rgba(var(--accent-rgb), 0.45)",
-                    boxShadow: "0 18px 42px -10px rgba(var(--accent-rgb), 0.5)",
-                  }}
-                >
-                  <img
-                    src="/icon.png"
-                    alt="KenukiMC"
-                    className="h-full w-full rounded-xl object-contain"
-                  />
-                </motion.div>
-
-                <div className="flex flex-col gap-1">
-                  <h2 className="text-[20px] font-bold leading-7 tracking-tight text-[var(--text-primary)]">
-                    {t.updatingTitle(updateVersion ?? "")}
-                  </h2>
-                  <p className="tabular-nums text-[12px] font-medium text-[var(--text-secondary)]">
-                    {updateProgress >= 100
-                      ? t.updatingRestarting
-                      : updateBytes && updateBytes.total > 0
-                        ? `${(updateBytes.done / (1024 * 1024)).toFixed(1)} / ${(updateBytes.total / (1024 * 1024)).toFixed(1)} МБ   ${updateProgress}%`
-                        : `${updateProgress}%`}
-                  </p>
-                </div>
-
-                <div className="h-2 w-full max-w-[300px] overflow-hidden rounded-full bg-[var(--pill-bg)]">
-                  <div
-                    className="h-full rounded-full transition-[width] duration-150 ease-out"
-                    style={{
-                      width: `${updateProgress}%`,
-                      background: "linear-gradient(90deg, var(--accent), var(--accent-2))",
-                    }}
-                  />
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
+
+        {/* In-App Self-Update Scene (full-window frosted backdrop so Atmosphere flows seamlessly across Titlebar) */}
+        <AnimatePresence>
+          {effectiveUpdateProgress !== null && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 px-8 pt-12 text-center backdrop-blur-2xl"
+              style={{
+                background: "color-mix(in oklab, var(--win-bg) 52%, transparent)",
+              }}
+            >
+              <motion.div
+                animate={{ scale: [1, 1.05, 1] }}
+                transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+                className="grid h-[76px] w-[76px] place-items-center rounded-[20px] p-2.5"
+                style={{
+                  background:
+                    "linear-gradient(135deg, rgba(var(--accent-rgb), 0.18), rgba(var(--accent2-rgb), 0.12))",
+                  border: "1.5px solid rgba(var(--accent-rgb), 0.45)",
+                  boxShadow: "0 18px 42px -10px rgba(var(--accent-rgb), 0.5)",
+                }}
+              >
+                <img
+                  src="/icon.png"
+                  alt="KenukiMC"
+                  className="h-full w-full rounded-xl object-contain"
+                />
+              </motion.div>
+
+              <div className="flex flex-col gap-1">
+                <h2 className="text-[20px] font-bold leading-7 tracking-tight text-[var(--text-primary)]">
+                  {t.updatingTitle(effectiveUpdateVersion ?? "")}
+                </h2>
+                <p className="tabular-nums text-[12px] font-medium text-[var(--text-secondary)]">
+                  {effectiveUpdateProgress >= 100
+                    ? t.updatingRestarting
+                    : updateBytes && updateBytes.total > 0
+                      ? `${(updateBytes.done / (1024 * 1024)).toFixed(1)} / ${(updateBytes.total / (1024 * 1024)).toFixed(1)} МБ   ${effectiveUpdateProgress}%`
+                      : `${effectiveUpdateProgress}%`}
+                </p>
+              </div>
+
+              <div className="h-2 w-full max-w-[300px] overflow-hidden rounded-full bg-[var(--pill-bg)]">
+                <div
+                  className="h-full rounded-full transition-[width] duration-150 ease-out"
+                  style={{
+                    width: `${effectiveUpdateProgress}%`,
+                    background: "linear-gradient(90deg, var(--accent), var(--accent-2))",
+                  }}
+                />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </MotionConfig>
   );

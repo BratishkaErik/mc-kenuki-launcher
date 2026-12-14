@@ -10,6 +10,7 @@ import { SkinHead } from "../auth/SkinHead";
 interface ServerDashboardProps {
   status: ServerStatus | null;
   statusChecking: boolean;
+  apiReachable?: boolean;
   news: NewsItem[];
   lang: LangCode;
   skipEnterAnim?: boolean;
@@ -20,6 +21,7 @@ interface ServerDashboardProps {
     worldMap: string;
     portal: string;
     serverOffline: string;
+    serverStatusOffline: string;
     retry: string;
     nowPlaying: string;
     playersCount: (n: number) => string;
@@ -34,6 +36,7 @@ interface ServerDashboardProps {
 export function ServerDashboard({
   status,
   statusChecking,
+  apiReachable = true,
   news,
   lang,
   skipEnterAnim = false,
@@ -43,6 +46,9 @@ export function ServerDashboard({
 }: ServerDashboardProps) {
   const players = status?.players ?? [];
   const totalOnline = status?.playersOnline ?? 0;
+  // API answered with online=false -> server is intentionally stopped/restarting (calm offline).
+  // Otherwise (!apiReachable or status===null) -> network/backend unreachable.
+  const isServerStopped = apiReachable && status !== null && !status.online;
 
   return (
     <motion.section
@@ -75,7 +81,7 @@ export function ServerDashboard({
                     <span className="text-[var(--text-muted)]">/ NeoForge</span>
                   </span>
                 ) : (
-                  <span className="font-medium text-[var(--status-warn-text)]">
+                  <span className="text-[var(--text-secondary)]">
                     {labels.serverOfflineSub}
                   </span>
                 )}
@@ -129,13 +135,37 @@ export function ServerDashboard({
                 </>
               ) : (
                 <>
-                  <span className="text-[12px] font-semibold text-[var(--status-warn-text)]">
-                    {labels.serverOffline}
-                  </span>
+                  <div
+                    className={`flex items-center gap-2 text-[13px] font-semibold ${
+                      isServerStopped ? "text-[var(--text-muted)]" : ""
+                    }`}
+                    style={
+                      isServerStopped
+                        ? undefined
+                        : { color: "var(--status-warn-text)" }
+                    }
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isServerStopped ? "bg-[var(--text-muted)]" : ""
+                      }`}
+                      style={
+                        isServerStopped
+                          ? undefined
+                          : { backgroundColor: "var(--status-warn-text)" }
+                      }
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {isServerStopped
+                        ? labels.serverStatusOffline
+                        : labels.serverOffline}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={onRetryStatus}
-                    className="group inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[13px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
+                    className="group inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-bg)] hover:text-[var(--text-primary)]"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${

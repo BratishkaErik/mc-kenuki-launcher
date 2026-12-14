@@ -1,79 +1,205 @@
 import { useState } from "react";
-import { Bug, ExternalLink } from "lucide-react";
+import {
+  ArrowDownCircle,
+  Bug,
+  ExternalLink,
+  Layout,
+  Play,
+  RotateCcw,
+  Server,
+  Users,
+} from "lucide-react";
 
-export type DevScenario =
-  | "real"
-  | "login"
-  | "main_0"
-  | "main_4"
-  | "main_14"
-  | "downloading"
-  | "error"
-  | "offline"
-  | "update";
+export interface DevSimState {
+  enabled: boolean;
+  screen: "login" | "main";
+  server: "online" | "offline" | "unreachable";
+  players: 0 | 4 | 14;
+  dock: "idle" | "downloading" | "running" | "error" | "crash";
+  update: "none" | "available" | "updating";
+}
+
+export const DEFAULT_DEV_SIM_STATE: DevSimState = {
+  enabled: false,
+  screen: "main",
+  server: "online",
+  players: 4,
+  dock: "idle",
+  update: "none",
+};
 
 export const DEV_CHANNEL_NAME = "kenuki-dev-sim";
 
-const SCENARIOS: { id: DevScenario; label: string; hint: string }[] = [
-  { id: "real", label: "Реальный режим", hint: "Живые данные без моков" },
-  { id: "login", label: "1. Первый вход (Гость)", hint: "Экран приветствия SSO" },
-  { id: "main_0", label: "2. Главная · 0 игроков", hint: "Сервер онлайн, пусто" },
-  { id: "main_4", label: "3. Главная · 4 игрока", hint: "Список в 2 колонки" },
-  { id: "main_14", label: "4. Главная · 14 игроков", hint: "Сетка скин-голов" },
-  { id: "downloading", label: "5. Параллельная загрузка", hint: "Прогресс + Подробнее" },
-  { id: "error", label: "6. Ошибка файла (SHA)", hint: "Баннер восстановления" },
-  { id: "offline", label: "7. Офлайн-режим", hint: "Нет связи, запуск без сервера" },
-  { id: "update", label: "8. Доступно обновление", hint: "Зелёная иконка в шапке" },
-];
+function OptionGroup<T extends string | number>({
+  label,
+  icon: Icon,
+  options,
+  value,
+  disabled = false,
+  onChange,
+}: {
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  options: { id: T; label: string }[];
+  value: T;
+  disabled?: boolean;
+  onChange: (next: T) => void;
+}) {
+  return (
+    <div className={`flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0 transition-opacity ${disabled ? "pointer-events-none opacity-40" : ""}`}>
+      <div className="flex items-center gap-2 text-[12px] font-semibold leading-4 text-[var(--text-secondary)]">
+        <Icon className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+        <span>{label}</span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((opt) => {
+          const active = value === opt.id;
+          return (
+            <button
+              key={String(opt.id)}
+              type="button"
+              onClick={() => onChange(opt.id)}
+              className={`rounded-lg px-2.5 py-1 text-[12px] font-medium leading-4 transition-colors ${
+                active
+                  ? "bg-[rgba(var(--accent-rgb),0.18)] text-[var(--accent-text)] ring-1 ring-[rgba(var(--accent-rgb),0.45)]"
+                  : "text-[var(--text-secondary)] hover:bg-[var(--pill-bg)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
-export function DevSimulatorWindow({ onOpenSettingsWindow }: { onOpenSettingsWindow: () => void }) {
-  const [active, setActive] = useState<DevScenario>("real");
+export function DevSimulatorWindow({
+  onOpenSettingsWindow,
+}: {
+  onOpenSettingsWindow: () => void;
+}) {
+  const [state, setState] = useState<DevSimState>(DEFAULT_DEV_SIM_STATE);
 
-  const selectScenario = (next: DevScenario) => {
-    setActive(next);
+  const broadcast = (next: DevSimState) => {
+    setState(next);
     try {
       const ch = new BroadcastChannel(DEV_CHANNEL_NAME);
-      ch.postMessage({ scenario: next });
+      ch.postMessage({ state: next });
       ch.close();
     } catch {
       // Ignore if BroadcastChannel unavailable
     }
   };
 
+  const patch = <K extends keyof DevSimState>(key: K, val: DevSimState[K]) => {
+    broadcast({ ...state, enabled: true, [key]: val });
+  };
+
+  const isLogin = state.screen === "login";
+  const isOnline = state.server === "online";
+
   return (
-    <div className="flex h-screen w-screen flex-col justify-between gap-3 overflow-y-auto bg-[var(--win-bg)] p-4 text-[var(--text-primary)] select-none">
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 pb-1 text-[13px] font-bold">
-          <Bug className="h-4 w-4 text-[var(--accent-text)]" />
-          <span>KenukiMC Dev Simulator</span>
+    <div className="flex h-screen w-screen flex-col justify-between gap-4 overflow-y-auto bg-[var(--win-bg)] p-4 text-[var(--text-primary)] select-none">
+      <div className="flex flex-col gap-4">
+        {/* Header & Mode Switch */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[14px] font-bold leading-5">
+            <Bug className="h-4 w-4 text-[var(--accent-text)]" />
+            <span>Dev Simulator</span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              broadcast(
+                state.enabled
+                  ? { ...state, enabled: false }
+                  : { ...state, enabled: true },
+              )
+            }
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-semibold leading-4 transition-colors ${
+              state.enabled
+                ? "bg-[rgba(var(--accent-rgb),0.18)] text-[var(--accent-text)]"
+                : "text-[var(--text-secondary)] hover:bg-[var(--pill-bg)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            {state.enabled && <RotateCcw className="h-3 w-3" />}
+            <span>{state.enabled ? "Симуляция" : "Реальный режим"}</span>
+          </button>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          {SCENARIOS.map((s) => {
-            const isSelected = active === s.id;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => selectScenario(s.id)}
-                className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-left transition-colors ${
-                  isSelected
-                    ? "border-[var(--accent-text)] bg-[rgba(var(--accent-rgb),0.16)] text-[var(--accent-text)]"
-                    : "border-[var(--win-border)] bg-[var(--pill-bg)] text-[var(--text-primary)] hover:bg-[var(--pill-hover)]"
-                }`}
-              >
-                <span className="text-[12px] font-semibold">{s.label}</span>
-                <span className="text-[12px] leading-4 text-[var(--text-muted)]">{s.hint}</span>
-              </button>
-            );
-          })}
+        {/* Orthogonal Controls */}
+        <div className="flex flex-col divide-y divide-[var(--win-border)]">
+          <OptionGroup
+            label="Экран"
+            icon={Layout}
+            value={state.screen}
+            onChange={(v) => patch("screen", v)}
+            options={[
+              { id: "login", label: "Вход (SSO)" },
+              { id: "main", label: "Главная" },
+            ]}
+          />
+
+          <OptionGroup
+            label="Сервер"
+            icon={Server}
+            value={state.server}
+            onChange={(v) => patch("server", v)}
+            options={[
+              { id: "online", label: "Онлайн" },
+              { id: "offline", label: "Оффлайн" },
+              { id: "unreachable", label: "Нет связи" },
+            ]}
+          />
+
+          <OptionGroup
+            label="Игроки"
+            icon={Users}
+            value={state.players}
+            disabled={isLogin || !isOnline}
+            onChange={(v) => patch("players", v)}
+            options={[
+              { id: 0, label: "0" },
+              { id: 4, label: "4" },
+              { id: 14, label: "14" },
+            ]}
+          />
+
+          <OptionGroup
+            label="Док-панель"
+            icon={Play}
+            value={state.dock}
+            disabled={isLogin}
+            onChange={(v) => patch("dock", v)}
+            options={[
+              { id: "idle", label: "Готов" },
+              { id: "downloading", label: "Загрузка" },
+              { id: "running", label: "В игре" },
+              { id: "error", label: "Ошибка" },
+              { id: "crash", label: "Краш" },
+            ]}
+          />
+
+          <OptionGroup
+            label="Обновление лаунчера"
+            icon={ArrowDownCircle}
+            value={state.update}
+            onChange={(v) => patch("update", v)}
+            options={[
+              { id: "none", label: "Нет" },
+              { id: "available", label: "Доступно" },
+              { id: "updating", label: "Скачивание" },
+            ]}
+          />
         </div>
       </div>
 
+      {/* Footer action */}
       <button
         type="button"
         onClick={onOpenSettingsWindow}
-        className="flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] py-2 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
+        className="flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12px] font-semibold leading-4 text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-bg)] hover:text-[var(--text-primary)]"
       >
         <span>Настройки в отдельном окне</span>
         <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-text)]" />

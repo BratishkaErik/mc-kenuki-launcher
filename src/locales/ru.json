@@ -7,6 +7,7 @@
   "onlineLine": "{{online}} из {{max}} игроков онлайн",
   "onlineBadge": "{{online}} / {{max}} онлайн",
   "serverOffline": "Нет связи с сервером",
+  "serverStatusOffline": "Оффлайн",
   "serverOfflineSub": "Доступен запуск без сервера",
   "retry": "Повторить",
   "worldMap": "Карта мира",

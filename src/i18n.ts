@@ -54,6 +54,7 @@ export function useLauncherCopy(lang: LangCode) {
       onlineLine: (online: number, max: number) => tr("onlineLine", { online, max }),
       onlineBadge: (online: number, max: number) => tr("onlineBadge", { online, max }),
       serverOffline: tr("serverOffline"),
+      serverStatusOffline: tr("serverStatusOffline"),
       serverOfflineSub: tr("serverOfflineSub"),
       retry: tr("retry"),
       worldMap: tr("worldMap"),
