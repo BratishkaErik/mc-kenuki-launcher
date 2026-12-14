@@ -104,6 +104,54 @@ struct LibraryArtifact {
     size: u64,
 }
 
+fn build_download_client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(15))
+        .read_timeout(Duration::from_secs(30))
+        .tcp_keepalive(Duration::from_secs(30))
+        .http1_only()
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+async fn download_bytes_with_retry(
+    client: &reqwest::Client,
+    url: &str,
+    label: &str,
+) -> Result<Vec<u8>, String> {
+    const MAX_ATTEMPTS: usize = 4;
+    let mut last_err = String::new();
+    for attempt in 1..=MAX_ATTEMPTS {
+        let attempt_res: Result<Vec<u8>, String> = async {
+            let resp = client
+                .get(url)
+                .send()
+                .await
+                .map_err(|e| format!("Failed to download {label} ({url}): {e}"))?
+                .error_for_status()
+                .map_err(|e| format!("HTTP error for {label} ({url}): {e}"))?;
+            let data = resp
+                .bytes()
+                .await
+                .map_err(|e| format!("Failed to read {label} ({url}): {e}"))?;
+            Ok(data.to_vec())
+        }
+        .await;
+
+        match attempt_res {
+            Ok(bytes) => return Ok(bytes),
+            Err(e) => {
+                last_err = e;
+                if attempt < MAX_ATTEMPTS {
+                    let backoff_ms = 400u64 * (1u64 << (attempt - 1));
+                    tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
+                }
+            }
+        }
+    }
+    Err(format!("{last_err} (after {MAX_ATTEMPTS} attempts)"))
+}
+
 pub async fn ensure_neoforge_installed(
     app: &AppHandle,
     java_bin: &Path,
@@ -157,16 +205,8 @@ pub async fn ensure_neoforge_installed(
     );
     let installer_jar = root.join(format!("neoforge-{neoforge_version}-installer.jar"));
 
-    let bytes = reqwest::Client::new()
-        .get(&installer_url)
-        .send()
-        .await
-        .map_err(|e| format!("Failed to download NeoForge installer: {e}"))?
-        .error_for_status()
-        .map_err(|e| format!("NeoForge maven error: {e}"))?
-        .bytes()
-        .await
-        .map_err(|e| format!("Failed to read NeoForge installer: {e}"))?;
+    let client = build_download_client()?;
+    let bytes = download_bytes_with_retry(&client, &installer_url, "NeoForge installer").await?;
 
     fs::write(&installer_jar, &bytes).map_err(|e| e.to_string())?;
 
@@ -251,17 +291,15 @@ async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> 
         "Манифест",
     );
 
-    let client = reqwest::Client::new();
-    let manifest: VersionManifestV2 = client
-        .get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
-        .send()
-        .await
-        .map_err(|e| format!("Failed to fetch Mojang manifest: {e}"))?
-        .error_for_status()
-        .map_err(|e| e.to_string())?
-        .json()
-        .await
-        .map_err(|e| e.to_string())?;
+    let client = build_download_client()?;
+    let manifest_bytes = download_bytes_with_retry(
+        &client,
+        "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
+        "Mojang manifest",
+    )
+    .await?;
+    let manifest: VersionManifestV2 =
+        serde_json::from_slice(&manifest_bytes).map_err(|e| format!("Invalid Mojang manifest JSON: {e}"))?;
 
     let entry = manifest
         .versions
@@ -269,16 +307,8 @@ async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> 
         .find(|v| v.id == mc_version)
         .ok_or_else(|| format!("Minecraft version {mc_version} not found in Mojang manifest"))?;
 
-    let raw_json = client
-        .get(&entry.url)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?
-        .error_for_status()
-        .map_err(|e| e.to_string())?
-        .text()
-        .await
-        .map_err(|e| e.to_string())?;
+    let raw_bytes = download_bytes_with_retry(&client, &entry.url, "Minecraft version JSON").await?;
+    let raw_json = String::from_utf8(raw_bytes).map_err(|e| format!("Invalid UTF-8 in version JSON: {e}"))?;
 
     fs::create_dir_all(&version_dir).map_err(|e| e.to_string())?;
     fs::write(&version_json_path, &raw_json).map_err(|e| e.to_string())?;
@@ -368,11 +398,11 @@ async fn ensure_assets(app: &AppHandle, root: &Path, asset_index_id: &str) -> Re
     }
 
     if !missing.is_empty() {
-        // Thousands of tiny asset objects: 16 concurrent fetches with throttled aggregate speed.
+        // Thousands of tiny asset objects: 12 concurrent fetches with retries & throttled aggregate speed.
         download_batch_with_progress(
             app,
             missing,
-            16,
+            12,
             "Загрузка текстур и звуков",
             28,
             12,
@@ -397,10 +427,7 @@ async fn download_batch_with_progress(
     }
 
     let total_bytes: u64 = items.iter().map(|(_, _, sz)| *sz).sum();
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let client = build_download_client()?;
     let sem = Arc::new(Semaphore::new(concurrency));
     let done_count = Arc::new(AtomicUsize::new(0));
     let done_bytes = Arc::new(AtomicU64::new(0));
@@ -507,15 +534,17 @@ async fn download_to_path(
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let bytes = client
-        .get(url)
-        .send()
-        .await
-        .map_err(|e| format!("Failed to download {url}: {e}"))?
-        .error_for_status()
-        .map_err(|e| format!("HTTP error for {url}: {e}"))?
-        .bytes()
-        .await
-        .map_err(|e| e.to_string())?;
-    fs::write(target, &bytes).map_err(|e| e.to_string())
+    let label = target
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("file");
+    let bytes = download_bytes_with_retry(client, url, label).await?;
+    let mut tmp_os = target.as_os_str().to_os_string();
+    tmp_os.push(".part");
+    let tmp_path = PathBuf::from(tmp_os);
+    fs::write(&tmp_path, &bytes).map_err(|e| e.to_string())?;
+    fs::rename(&tmp_path, target).map_err(|e| {
+        let _ = fs::remove_file(&tmp_path);
+        e.to_string()
+    })
 }

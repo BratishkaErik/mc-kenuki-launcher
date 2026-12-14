@@ -182,7 +182,10 @@ pub async fn sync_files(
     }
 
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(60))
+        .connect_timeout(Duration::from_secs(15))
+        .read_timeout(Duration::from_secs(45))
+        .tcp_keepalive(Duration::from_secs(30))
+        .http1_only()
         .build()
         .map_err(|e| e.to_string())?;
 
@@ -347,48 +350,90 @@ async fn ensure_file_sha256(
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
 
-    let mut resp = client
-        .get(url)
-        .send()
-        .await
-        .map_err(|e| format!("Download failed ({url}): {e}"))?
-        .error_for_status()
-        .map_err(|e| format!("HTTP error ({url}): {e}"))?;
+    const MAX_ATTEMPTS: usize = 4;
+    let mut last_err = String::new();
 
-    let total_file_bytes = resp.content_length().unwrap_or(expected_size);
-    if let Some(progress) = ctx {
-        progress.update_worker(label, 0, total_file_bytes);
-        progress.emit(false);
-    }
+    for attempt in 1..=MAX_ATTEMPTS {
+        let mut added_for_attempt: u64 = 0;
 
-    let capacity = resp.content_length().unwrap_or(65_536).min(32 * 1024 * 1024) as usize;
-    let mut bytes = Vec::with_capacity(capacity);
-    while let Some(chunk) = resp
-        .chunk()
-        .await
-        .map_err(|e| format!("Read failed ({url}): {e}"))?
-    {
-        bytes.extend_from_slice(&chunk);
-        if let Some(progress) = ctx {
-            progress.bytes_done.fetch_add(chunk.len() as u64, Ordering::Relaxed);
-            progress.update_worker(label, bytes.len() as u64, total_file_bytes);
-            progress.emit(false);
+        let attempt_res: Result<Vec<u8>, String> = async {
+            let mut resp = client
+                .get(url)
+                .send()
+                .await
+                .map_err(|e| format!("Download failed ({url}): {e}"))?
+                .error_for_status()
+                .map_err(|e| format!("HTTP error ({url}): {e}"))?;
+
+            let total_file_bytes = resp.content_length().unwrap_or(expected_size);
+            if let Some(progress) = ctx {
+                progress.update_worker(label, 0, total_file_bytes);
+                progress.emit(false);
+            }
+
+            let capacity = resp.content_length().unwrap_or(65_536).min(32 * 1024 * 1024) as usize;
+            let mut bytes = Vec::with_capacity(capacity);
+            while let Some(chunk) = resp
+                .chunk()
+                .await
+                .map_err(|e| format!("Read failed ({url}): {e}"))?
+            {
+                bytes.extend_from_slice(&chunk);
+                let chunk_len = chunk.len() as u64;
+                added_for_attempt += chunk_len;
+                if let Some(progress) = ctx {
+                    progress.bytes_done.fetch_add(chunk_len, Ordering::Relaxed);
+                    progress.update_worker(label, bytes.len() as u64, total_file_bytes);
+                    progress.emit(false);
+                }
+            }
+
+            let actual = hex::encode(Sha256::digest(&bytes));
+            if !expected_sha256.is_empty() && !actual.eq_ignore_ascii_case(expected_sha256) {
+                return Err(format!(
+                    "SHA-256 mismatch for {}: expected {expected_sha256}, got {actual}",
+                    target.display()
+                ));
+            }
+
+            Ok(bytes)
+        }
+        .await;
+
+        match attempt_res {
+            Ok(bytes) => {
+                if let Some(progress) = ctx {
+                    progress.finish_worker(label);
+                }
+                let mut tmp_os = target.as_os_str().to_os_string();
+                tmp_os.push(".part");
+                let tmp_path = PathBuf::from(tmp_os);
+                fs::write(&tmp_path, &bytes).map_err(|e| e.to_string())?;
+                fs::rename(&tmp_path, target).map_err(|e| {
+                    let _ = fs::remove_file(&tmp_path);
+                    e.to_string()
+                })?;
+                return Ok(true);
+            }
+            Err(e) => {
+                if added_for_attempt > 0 {
+                    if let Some(progress) = ctx {
+                        progress.bytes_done.fetch_sub(added_for_attempt, Ordering::Relaxed);
+                    }
+                }
+                last_err = e;
+                if attempt < MAX_ATTEMPTS {
+                    let backoff_ms = 500u64 * (1u64 << (attempt - 1));
+                    tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
+                }
+            }
         }
     }
+
     if let Some(progress) = ctx {
         progress.finish_worker(label);
     }
-
-    let actual = hex::encode(Sha256::digest(&bytes));
-    if !expected_sha256.is_empty() && !actual.eq_ignore_ascii_case(expected_sha256) {
-        return Err(format!(
-            "SHA-256 mismatch for {}: expected {expected_sha256}, got {actual}",
-            target.display()
-        ));
-    }
-
-    fs::write(target, &bytes).map_err(|e| e.to_string())?;
-    Ok(true)
+    Err(format!("{last_err} (after {MAX_ATTEMPTS} attempts)"))
 }
 
 fn cleanup_stale_files(

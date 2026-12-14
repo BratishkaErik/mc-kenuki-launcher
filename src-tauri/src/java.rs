@@ -3,7 +3,7 @@ use flate2::read::GzDecoder;
 use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tar::Archive;
 use tauri::AppHandle;
 use zip::ZipArchive;
@@ -65,52 +65,90 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
         "https://api.adoptium.net/v3/binary/latest/21/ga/{os}/{arch}/jre/hotspot/normal/eclipse"
     );
 
-    let mut resp = reqwest::Client::new()
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| format!("Failed to download Java 21: {e}"))?
-        .error_for_status()
-        .map_err(|e| format!("Adoptium API error: {e}"))?;
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(15))
+        .read_timeout(Duration::from_secs(45))
+        .tcp_keepalive(Duration::from_secs(30))
+        .http1_only()
+        .build()
+        .map_err(|e| e.to_string())?;
 
-    let total_bytes = resp.content_length();
-    let mut buf = Vec::with_capacity(total_bytes.unwrap_or(45_000_000) as usize);
-    let started = Instant::now();
-    let mut last_emit = Instant::now();
+    const MAX_ATTEMPTS: usize = 4;
+    let mut buf = Vec::new();
+    let mut last_err = String::new();
+    let mut downloaded_ok = false;
 
-    while let Some(chunk) = resp
-        .chunk()
-        .await
-        .map_err(|e| format!("Failed to read Java 21 archive: {e}"))?
-    {
-        buf.extend_from_slice(&chunk);
-        if last_emit.elapsed().as_millis() >= 180 {
-            last_emit = Instant::now();
-            let done = buf.len() as u64;
-            let elapsed = started.elapsed().as_secs_f64().max(0.1);
-            let speed = (done as f64 / elapsed) as u64;
-            let pct = total_bytes
-                .map(|t| (5 + ((done * 15) / t.max(1))) as u8)
-                .unwrap_or(12);
-            emit_progress(
-                app,
-                ProgressEvent {
-                    stage: "java".to_string(),
-                    message: "Загрузка Java 21…".to_string(),
-                    percent: pct.min(20),
-                    bytes_done: Some(done),
-                    bytes_total: total_bytes,
-                    speed_bps: Some(speed),
-                    tasks: Some(make_tasks(
-                        ("active", format!("{pct}%")),
-                        ("pending", "Ожидание"),
-                        ("pending", "Ожидание"),
-                        ("pending", "Ожидание"),
-                    )),
-                    ..Default::default()
-                },
-            );
+    for attempt in 1..=MAX_ATTEMPTS {
+        let attempt_res: Result<Vec<u8>, String> = async {
+            let mut resp = client
+                .get(&url)
+                .send()
+                .await
+                .map_err(|e| format!("Failed to download Java 21: {e}"))?
+                .error_for_status()
+                .map_err(|e| format!("Adoptium API error: {e}"))?;
+
+            let total_bytes = resp.content_length();
+            let mut attempt_buf = Vec::with_capacity(total_bytes.unwrap_or(45_000_000) as usize);
+            let started = Instant::now();
+            let mut last_emit = Instant::now();
+
+            while let Some(chunk) = resp
+                .chunk()
+                .await
+                .map_err(|e| format!("Failed to read Java 21 archive: {e}"))?
+            {
+                attempt_buf.extend_from_slice(&chunk);
+                if last_emit.elapsed().as_millis() >= 180 {
+                    last_emit = Instant::now();
+                    let done = attempt_buf.len() as u64;
+                    let elapsed = started.elapsed().as_secs_f64().max(0.1);
+                    let speed = (done as f64 / elapsed) as u64;
+                    let pct = total_bytes
+                        .map(|t| (5 + ((done * 15) / t.max(1))) as u8)
+                        .unwrap_or(12);
+                    emit_progress(
+                        app,
+                        ProgressEvent {
+                            stage: "java".to_string(),
+                            message: "Загрузка Java 21…".to_string(),
+                            percent: pct.min(20),
+                            bytes_done: Some(done),
+                            bytes_total: total_bytes,
+                            speed_bps: Some(speed),
+                            tasks: Some(make_tasks(
+                                ("active", format!("{pct}%")),
+                                ("pending", "Ожидание"),
+                                ("pending", "Ожидание"),
+                                ("pending", "Ожидание"),
+                            )),
+                            ..Default::default()
+                        },
+                    );
+                }
+            }
+            Ok(attempt_buf)
         }
+        .await;
+
+        match attempt_res {
+            Ok(data) => {
+                buf = data;
+                downloaded_ok = true;
+                break;
+            }
+            Err(e) => {
+                last_err = e;
+                if attempt < MAX_ATTEMPTS {
+                    let backoff_ms = 500u64 * (1u64 << (attempt - 1));
+                    tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
+                }
+            }
+        }
+    }
+
+    if !downloaded_ok {
+        return Err(format!("{last_err} (after {MAX_ATTEMPTS} attempts)"));
     }
 
     emit_progress(
