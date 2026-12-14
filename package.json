@@ -12,10 +12,12 @@
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
+    "i18next": "^27.2.12",
     "lucide-react": "^1.91.0",
     "motion": "^15.0.2",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-i18next": "^18.0.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

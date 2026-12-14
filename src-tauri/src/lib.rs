@@ -19,6 +19,31 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_opener::OpenerExt;
 
+rust_i18n::i18n!("locales", fallback = "en");
+
+struct TrayMenuState {
+    show_item: MenuItem<tauri::Wry>,
+    quit_item: MenuItem<tauri::Wry>,
+}
+
+fn resolve_rust_locale(pref: &str) -> &'static str {
+    match pref {
+        "ru" => "ru",
+        "en" => "en",
+        _ => {
+            let env_lang = std::env::var("LANG")
+                .or_else(|_| std::env::var("LC_ALL"))
+                .unwrap_or_default()
+                .to_lowercase();
+            if env_lang.starts_with("en") {
+                "en"
+            } else {
+                "ru"
+            }
+        }
+    }
+}
+
 #[tauri::command]
 fn get_saved_session() -> Option<LauncherSession> {
     load_config().session
@@ -62,6 +87,7 @@ fn get_settings() -> LauncherSettingsDto {
 
 #[tauri::command]
 fn save_settings(
+    tray_state: tauri::State<'_, TrayMenuState>,
     ram_mb: u32,
     minimize_to_tray: bool,
     theme_mode: String,
@@ -74,6 +100,10 @@ fn save_settings(
     cfg.theme_mode = theme_mode;
     cfg.palette_mode = palette_mode;
     cfg.language = language;
+    let locale = resolve_rust_locale(&cfg.language);
+    rust_i18n::set_locale(locale);
+    let _ = tray_state.show_item.set_text(rust_i18n::t!("tray.open").as_ref());
+    let _ = tray_state.quit_item.set_text(rust_i18n::t!("tray.quit").as_ref());
     save_config(&cfg)
 }
 
@@ -268,7 +298,7 @@ async fn sync_and_launch(
     let session = cfg
         .session
         .clone()
-        .ok_or_else(|| "Not logged in".to_string())?;
+        .ok_or_else(|| rust_i18n::t!("error.not_logged_in").to_string())?;
 
     let should_connect = connect_to_server.unwrap_or(true);
 
@@ -412,9 +442,27 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let show_item = MenuItem::with_id(app, "show", "Открыть KenukiMC", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Выйти", true, None::<&str>)?;
+            let init_cfg = load_config();
+            rust_i18n::set_locale(resolve_rust_locale(&init_cfg.language));
+            let show_item = MenuItem::with_id(
+                app,
+                "show",
+                rust_i18n::t!("tray.open").as_ref(),
+                true,
+                None::<&str>,
+            )?;
+            let quit_item = MenuItem::with_id(
+                app,
+                "quit",
+                rust_i18n::t!("tray.quit").as_ref(),
+                true,
+                None::<&str>,
+            )?;
             let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+            app.manage(TrayMenuState {
+                show_item: show_item.clone(),
+                quit_item: quit_item.clone(),
+            });
 
             let mut builder = TrayIconBuilder::new()
                 .menu(&menu)

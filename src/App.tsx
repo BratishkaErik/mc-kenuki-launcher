@@ -17,7 +17,7 @@ import { LoginView } from "./components/LoginView";
 import { SettingsView } from "./components/SettingsView";
 import { SkinHead } from "./components/SkinHead";
 import { Titlebar } from "./components/Titlebar";
-import { COPY, LangCode, resolveLanguage } from "./i18n";
+import { LangCode, resolveLanguage, useLauncherCopy } from "./i18n";
 import {
   LauncherSession,
   LauncherSettings,
@@ -130,7 +130,7 @@ export default function App() {
     typeof window !== "undefined" && window.location.search.includes("settings=1");
 
   const lang = useMemo(() => resolveLanguage(settings.language), [settings.language]);
-  const t = COPY[lang];
+  const t = useLauncherCopy(lang);
 
   const activeTheme = useMemo(
     () => resolveThemeByClock(settings.themeMode),
