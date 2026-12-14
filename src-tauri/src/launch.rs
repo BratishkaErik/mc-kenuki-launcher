@@ -225,11 +225,38 @@ pub fn launch_game(
         .spawn()
         .map_err(|e| format!("Failed to spawn Minecraft process: {e}"))?;
 
+    let child_pid = child.id();
+    if let Some(state) = app.try_state::<crate::GameProcessState>() {
+        if let Ok(mut guard) = state.inner.lock() {
+            *guard = Some(crate::ActiveGameProcess {
+                pid: child_pid,
+                stop_requested: false,
+            });
+        }
+    }
+
     clear_taskbar_progress(app);
 
     let app_handle = app.clone();
     std::thread::spawn(move || {
-        let exit_code = child.wait().ok().and_then(|s| s.code()).unwrap_or(0);
+        let raw_exit_code = child.wait().ok().and_then(|s| s.code()).unwrap_or(0);
+        let was_stopped = app_handle
+            .try_state::<crate::GameProcessState>()
+            .and_then(|state| {
+                state.inner.lock().ok().and_then(|mut guard| {
+                    let stopped = guard
+                        .as_ref()
+                        .map(|p| p.pid == child_pid && p.stop_requested)
+                        .unwrap_or(false);
+                    if guard.as_ref().map(|p| p.pid == child_pid).unwrap_or(false) {
+                        *guard = None;
+                    }
+                    Some(stopped)
+                })
+            })
+            .unwrap_or(false);
+
+        let exit_code = if was_stopped { 0 } else { raw_exit_code };
         if let Some(window) = app_handle.get_webview_window("main") {
             let _ = window.show();
             let _ = window.set_focus();
@@ -240,6 +267,32 @@ pub fn launch_game(
         let _ = app_handle.emit("launcher-game-exited", exit_code);
     });
 
+    Ok(())
+}
+
+pub fn terminate_game_process(pid: u32) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let status = Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .creation_flags(0x08000000)
+            .status()
+            .map_err(|e| format!("Failed to run taskkill: {e}"))?;
+        if !status.success() {
+            return Err("Failed to stop game process".to_string());
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let status = Command::new("kill")
+            .args(["-TERM", &pid.to_string()])
+            .status()
+            .map_err(|e| format!("Failed to send TERM signal: {e}"))?;
+        if !status.success() {
+            return Err("Failed to stop game process".to_string());
+        }
+    }
     Ok(())
 }
 

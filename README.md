@@ -42,15 +42,15 @@
 Стек: **Tauri v2** (Rust) + **React 19 / TypeScript / Tailwind CSS v4 / Motion**.
 
 ```bash
-npm install
-npm run tauri dev
+pnpm install
+pnpm run tauri dev
 ```
 
 * В режиме разработки доступен **Dev Simulator** (`Ctrl + Shift + D` или кнопка в Настройках) для быстрой проверки всех экранов и состояний интерфейса без изменения реальных данных.
 * Для проверки продакшен-сборки фронтенда и Rust-части:
 
 ```bash
-npm run build
+pnpm run build
 cargo check --manifest-path src-tauri/Cargo.toml
 ```
 

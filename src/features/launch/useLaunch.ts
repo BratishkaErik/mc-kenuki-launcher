@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { ProgressEvent } from "../../types";
+import { CrashDiagnosis, ProgressEvent } from "../../types";
 
 interface UseLaunchParams {
   readyLabel: string;
@@ -22,13 +22,20 @@ export function useLaunch({
 }: UseLaunchParams) {
   const [hasOffline, setHasOffline] = useState(false);
   const [launchBusy, setLaunchBusy] = useState(false);
+  const [gameRunning, setGameRunning] = useState(false);
+  const [stoppingGame, setStoppingGame] = useState(false);
   const [progress, setProgress] = useState<ProgressEvent | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [lastGameCrashed, setLastGameCrashed] = useState(false);
+  const [crashDiagnosis, setCrashDiagnosis] = useState<CrashDiagnosis | null>(null);
 
   useEffect(() => {
     invoke<boolean>("has_offline_client")
       .then((ok) => setHasOffline(ok))
+      .catch(() => {});
+
+    invoke<boolean>("is_game_running")
+      .then((running) => setGameRunning(running))
       .catch(() => {});
 
     const unlistenProgress = listen<ProgressEvent>("launcher-progress", (e) => {
@@ -36,9 +43,14 @@ export function useLaunch({
     });
 
     const unlistenExit = listen<number>("launcher-game-exited", (e) => {
+      setGameRunning(false);
+      setStoppingGame(false);
       if (e.payload !== 0) {
         setLastGameCrashed(true);
         setLaunchError(gameCrashedLabel(e.payload));
+        invoke<CrashDiagnosis>("analyze_latest_crash", { exitCode: e.payload })
+          .then((diag) => setCrashDiagnosis(diag))
+          .catch(() => setCrashDiagnosis(null));
       }
     });
 
@@ -53,6 +65,7 @@ export function useLaunch({
       setLaunchBusy(true);
       setLaunchError(null);
       setLastGameCrashed(false);
+      setCrashDiagnosis(null);
       setProgress({
         stage: "java",
         message: readyLabel,
@@ -67,6 +80,7 @@ export function useLaunch({
         });
         onLaunched(nowIso);
         setHasOffline(true);
+        setGameRunning(true);
         setProgress({
           stage: "launch",
           message: launchStartedLabel,
@@ -86,6 +100,7 @@ export function useLaunch({
     setLaunchBusy(true);
     setLaunchError(null);
     setLastGameCrashed(false);
+    setCrashDiagnosis(null);
     setProgress({
       stage: "java",
       message: preparingLabel,
@@ -124,18 +139,33 @@ export function useLaunch({
     }
   }, []);
 
+  const stopGame = useCallback(async () => {
+    setStoppingGame(true);
+    try {
+      await invoke("stop_game");
+    } catch (err) {
+      setStoppingGame(false);
+      setLaunchError(String(err));
+    }
+  }, []);
+
   const clearLaunchError = useCallback(() => {
     setLaunchError(null);
     setLastGameCrashed(false);
+    setCrashDiagnosis(null);
   }, []);
 
   return {
     hasOffline,
     launchBusy,
+    gameRunning,
+    stoppingGame,
     progress,
     launchError,
     lastGameCrashed,
+    crashDiagnosis,
     play,
+    stopGame,
     verifyFiles,
     openGameDir,
     openLogsDir,

@@ -1,4 +1,5 @@
 mod auth;
+mod crash;
 mod installer;
 mod java;
 mod launch;
@@ -21,6 +22,42 @@ rust_i18n::i18n!("locales", fallback = "en");
 struct TrayMenuState {
     show_item: MenuItem<tauri::Wry>,
     quit_item: MenuItem<tauri::Wry>,
+}
+
+pub struct ActiveGameProcess {
+    pub pid: u32,
+    pub stop_requested: bool,
+}
+
+#[derive(Default)]
+pub struct GameProcessState {
+    pub inner: std::sync::Mutex<Option<ActiveGameProcess>>,
+}
+
+#[tauri::command]
+fn is_game_running(state: tauri::State<'_, GameProcessState>) -> bool {
+    state.inner.lock().map(|g| g.is_some()).unwrap_or(false)
+}
+
+#[tauri::command]
+fn stop_game(state: tauri::State<'_, GameProcessState>) -> Result<(), String> {
+    let pid = {
+        let mut guard = state
+            .inner
+            .lock()
+            .map_err(|_| "Failed to lock game process state".to_string())?;
+        let Some(proc) = guard.as_mut() else {
+            return Ok(());
+        };
+        proc.stop_requested = true;
+        proc.pid
+    };
+    launch::terminate_game_process(pid)
+}
+
+#[tauri::command]
+fn analyze_latest_crash(exit_code: i32) -> crash::CrashDiagnosis {
+    crash::analyze_latest_crash_files(exit_code)
 }
 
 fn resolve_rust_locale(pref: &str) -> &'static str {
@@ -403,6 +440,7 @@ pub fn run() {
                 show_item: show_item.clone(),
                 quit_item: quit_item.clone(),
             });
+            app.manage(GameProcessState::default());
 
             let mut builder = TrayIconBuilder::new()
                 .menu(&menu)
@@ -454,7 +492,10 @@ pub fn run() {
             open_game_dir,
             open_logs_dir,
             verify_game_files,
-            sync_and_launch
+            sync_and_launch,
+            is_game_running,
+            stop_game,
+            analyze_latest_crash
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

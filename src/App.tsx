@@ -8,6 +8,7 @@ import { useDevOverrides } from "./features/dev/useDevOverrides";
 import { LaunchDock } from "./features/launch/LaunchDock";
 import { useLaunch } from "./features/launch/useLaunch";
 import { ServerDashboard } from "./features/server/ServerDashboard";
+import { NewsReaderSheet } from "./features/server/NewsReaderSheet";
 import { useServerFeed } from "./features/server/useServerFeed";
 import { SettingsView } from "./features/settings/SettingsView";
 import { useSettings } from "./features/settings/useSettings";
@@ -16,11 +17,13 @@ import { Titlebar } from "./features/shell/Titlebar";
 import { useDesktopHygiene } from "./features/shell/useDesktopHygiene";
 import { useLauncherUpdate } from "./features/shell/useLauncherUpdate";
 import { useLauncherCopy } from "./i18n";
+import { NewsItem } from "./types";
 
 export default function App() {
   useDesktopHygiene();
 
   const [showSettings, setShowSettings] = useState(false);
+  const [selectedNews, setSelectedNews] = useState<NewsItem | null>(null);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
 
   const isDevWindow =
@@ -63,10 +66,14 @@ export default function App() {
   const {
     hasOffline,
     launchBusy,
+    gameRunning,
+    stoppingGame,
     progress,
     launchError,
     lastGameCrashed,
+    crashDiagnosis,
     play,
+    stopGame,
     verifyFiles,
     openGameDir,
     openLogsDir,
@@ -85,6 +92,7 @@ export default function App() {
   const handleCloseSettings = useCallback(() => setShowSettings(false), []);
   const {
     devScenario,
+    profileVariant,
     openDevWindow,
     effectiveSession,
     effectiveStatus,
@@ -125,6 +133,7 @@ export default function App() {
           onBack={() => {}}
           onUpdate={updateSettings}
           onOpenGameDir={() => void openGameDir()}
+          onOpenLogsDir={() => void openLogsDir()}
           onVerifyFiles={() => void verifyFiles()}
           onCheckUpdates={checkUpdates}
           onOpenDevSimulator={import.meta.env.DEV ? () => void openDevWindow() : undefined}
@@ -183,6 +192,7 @@ export default function App() {
           lang={lang}
           availableUpdate={effectiveUpdate}
           updateProgress={updateProgress}
+          profileVariant={profileVariant}
           labels={t}
           onToggleSettings={(popOut) => {
             if (popOut) {
@@ -223,10 +233,10 @@ export default function App() {
                   status={effectiveStatus}
                   statusChecking={statusChecking}
                   news={news}
-                  lastLaunchedAt={settings.lastLaunchedAt}
                   lang={lang}
                   labels={t}
                   onRetryStatus={refreshAll}
+                  onSelectNews={(item) => setSelectedNews(item)}
                 />
               )}
             </AnimatePresence>
@@ -235,20 +245,45 @@ export default function App() {
           {currentScreen === "main" && (
             <LaunchDock
               busy={effectiveBusy}
+              gameRunning={gameRunning}
+              stoppingGame={stoppingGame}
               serverOnline={Boolean(effectiveStatus?.online)}
               apiReachable={apiReachable || Boolean(effectiveStatus)}
               hasOfflineClient={hasOffline || (import.meta.env.DEV && devScenario === "offline")}
+              lastLaunchedAt={settings.lastLaunchedAt}
+              lang={lang}
               progress={effectiveProgress}
               error={effectiveError}
               lastGameCrashed={lastGameCrashed}
+              crashDiagnosis={crashDiagnosis}
+              currentRamMb={settings.ramMb}
               labels={t}
               onPlay={(connect) => void play(settings.ramMb, connect)}
+              onStopGame={() => void stopGame()}
               onInstallClient={() => void verifyFiles()}
               onRepairRetry={() => void play(settings.ramMb, Boolean(effectiveStatus?.online))}
+              onIncreaseRamAndLaunch={(nextRamMb) => {
+                updateSettings({ ramMb: nextRamMb });
+                void play(nextRamMb, Boolean(effectiveStatus?.online));
+              }}
               onOpenLogsDir={() => void openLogsDir()}
               onDismissError={clearLaunchError}
             />
           )}
+
+          {/* News Reader Overlay Sheet */}
+          <AnimatePresence>
+            {selectedNews && (
+              <div className="absolute inset-0 z-30 flex flex-col bg-black/28 px-6 pb-4 pt-1 backdrop-blur-[3px]">
+                <NewsReaderSheet
+                  item={selectedNews}
+                  lang={lang}
+                  labels={t}
+                  onBack={() => setSelectedNews(null)}
+                />
+              </div>
+            )}
+          </AnimatePresence>
 
           {/* Pre-warmed Settings Overlay Sheet (keeps frosted blur with zero first-open stutter) */}
           {effectiveSession && (
@@ -295,6 +330,7 @@ export default function App() {
                   }}
                   onUpdate={updateSettings}
                   onOpenGameDir={() => void openGameDir()}
+                  onOpenLogsDir={() => void openLogsDir()}
                   onVerifyFiles={() => {
                     setShowSettings(false);
                     void verifyFiles();

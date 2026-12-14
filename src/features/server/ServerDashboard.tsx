@@ -4,18 +4,19 @@ import { motion } from "motion/react";
 import { BLUEMAP_URL, SITE_HOST, SITE_URL, skinUrlForUuid } from "../../config";
 import { LangCode } from "../../i18n";
 import { NewsItem, ServerStatus } from "../../types";
+import { formatNewsDate } from "../../utils/dateFormat";
 import { SkinHead } from "../auth/SkinHead";
 
 interface ServerDashboardProps {
   status: ServerStatus | null;
   statusChecking: boolean;
   news: NewsItem[];
-  lastLaunchedAt: string | null;
   lang: LangCode;
   skipEnterAnim?: boolean;
   labels: {
     serverOfflineSub: string;
-    onlineBadge: (online: number, max: number) => string;
+    serverOnlineStatus: string;
+    onlineFraction: (online: number, max: number) => string;
     worldMap: string;
     portal: string;
     serverOffline: string;
@@ -23,44 +24,22 @@ interface ServerDashboardProps {
     nowPlaying: string;
     playersCount: (n: number) => string;
     emptyServer: string;
-    lastLaunch: string;
-    neverLaunched: string;
     newsHeading: string;
     newsEmpty: string;
   };
   onRetryStatus: () => void;
-}
-
-function formatNewsDate(iso: string, lang: LangCode): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString(lang === "ru" ? "ru-RU" : "en-US", {
-    day: "numeric",
-    month: "short",
-  });
-}
-
-function formatLastLaunch(iso: string | null, lang: LangCode, fallback: string): string {
-  if (!iso) return fallback;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return fallback;
-  return d.toLocaleString(lang === "ru" ? "ru-RU" : "en-US", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  onSelectNews?: (item: NewsItem) => void;
 }
 
 export function ServerDashboard({
   status,
   statusChecking,
   news,
-  lastLaunchedAt,
   lang,
   skipEnterAnim = false,
   labels,
   onRetryStatus,
+  onSelectNews,
 }: ServerDashboardProps) {
   const players = status?.players ?? [];
   const totalOnline = status?.playersOnline ?? 0;
@@ -80,18 +59,29 @@ export function ServerDashboard({
         {/* Left Column */}
         <div className="flex min-h-0 flex-col gap-3">
           {/* Server Card */}
-          <div className="glass-card flex flex-col gap-3.5 rounded-2xl p-[18px]">
+          <div
+            className={`glass-card flex flex-col gap-3 rounded-2xl p-[18px] transition-opacity duration-200 ${
+              status && !status.online ? "opacity-85" : ""
+            }`}
+            style={
+              status?.online
+                ? {
+                    backgroundImage:
+                      "radial-gradient(circle at 94% 12%, rgba(16, 185, 129, 0.11), transparent 52%)",
+                  }
+                : undefined
+            }
+          >
             <div>
               <div className="text-[21px] font-bold tracking-tight text-[var(--text-primary)]">
                 {SITE_HOST}
               </div>
-              <div className="mt-1 flex items-center gap-3 text-[13px] text-[var(--text-secondary)]">
+              <div className="mt-1 flex items-center text-[13px] text-[var(--text-secondary)]">
                 {status?.online ? (
-                  <>
-                    <span>Minecraft {status.minecraftVersion}</span>
-                    <span>NeoForge</span>
-                    <span className="tabular-nums">{status.tps.toFixed(1)} TPS</span>
-                  </>
+                  <span>
+                    Minecraft {status.minecraftVersion}{" "}
+                    <span className="text-[var(--text-muted)]">/ NeoForge</span>
+                  </span>
                 ) : (
                   <span className="font-medium text-[var(--status-warn-text)]">
                     {labels.serverOfflineSub}
@@ -100,18 +90,19 @@ export function ServerDashboard({
               </div>
             </div>
 
-            <div className="flex items-center justify-between border-t border-[var(--win-border)] pt-3">
+            <div className="flex items-center justify-between pt-0.5">
               {status?.online ? (
                 <>
-                  <div className="tabular-nums flex items-center gap-2 text-[13.5px] font-semibold text-[var(--text-primary)]">
+                  <div
+                    className="flex items-center gap-2 text-[13px] font-semibold"
+                    style={{ color: "var(--status-ok-text)" }}
+                  >
                     <span
-                      className="h-2 w-2 rounded-full"
-                      style={{
-                        backgroundColor: "var(--accent)",
-                        boxShadow: "0 0 10px var(--accent)",
-                      }}
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: "var(--status-ok-text)" }}
+                      aria-hidden="true"
                     />
-                    <span>{labels.onlineBadge(status.playersOnline, status.maxPlayers)}</span>
+                    <span>{labels.serverOnlineStatus}</span>
                   </div>
                   <div className="flex items-center gap-3.5 text-[13px] font-medium text-[var(--text-secondary)]">
                     <button
@@ -165,12 +156,14 @@ export function ServerDashboard({
                 {labels.nowPlaying}
               </span>
               <span className="tabular-nums text-[12px] text-[var(--text-muted)]">
-                {labels.playersCount(totalOnline)}
+                {status?.online
+                  ? labels.onlineFraction(totalOnline, status.maxPlayers)
+                  : labels.playersCount(totalOnline)}
               </span>
             </div>
 
             {totalOnline === 0 || players.length === 0 ? (
-              <div className="py-2 text-[13px] text-[var(--text-secondary)]">
+              <div className="py-1 text-[13px] text-[var(--text-secondary)]">
                 {totalOnline === 0 ? labels.emptyServer : `${labels.playersCount(totalOnline)}`}
               </div>
             ) : players.length <= 6 ? (
@@ -211,13 +204,6 @@ export function ServerDashboard({
                 )}
               </div>
             )}
-
-            <div className="mt-auto flex justify-between border-t border-[var(--win-border)] pt-2.5 text-[12.5px] text-[var(--text-secondary)]">
-              <span>{labels.lastLaunch}</span>
-              <span className="tabular-nums font-semibold text-[var(--text-primary)]">
-                {formatLastLaunch(lastLaunchedAt, lang, labels.neverLaunched)}
-              </span>
-            </div>
           </div>
         </div>
 
@@ -226,7 +212,7 @@ export function ServerDashboard({
           <h2 className="mb-2 text-[14px] font-semibold text-[var(--text-primary)]">
             {labels.newsHeading}
           </h2>
-          <div className="flex flex-1 flex-col overflow-y-auto pr-1">
+          <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden pr-1">
             {news.length === 0 ? (
               <div className="py-4 text-[13px] text-[var(--text-muted)]">
                 {labels.newsEmpty}
@@ -236,19 +222,22 @@ export function ServerDashboard({
                 <article
                   key={item.id}
                   onClick={() => {
-                    if (item.url) void openUrl(item.url);
+                    if (onSelectNews) onSelectNews(item);
+                    else if (item.url) void openUrl(item.url);
                   }}
-                  className={`py-2.5 transition-colors duration-150 ${
+                  className={`py-2.5 transition-all duration-150 ${
                     idx !== 0 ? "border-t border-[var(--win-border)]" : ""
-                  } ${item.url ? "cursor-pointer hover:opacity-85" : ""}`}
+                  } ${
+                    onSelectNews || item.url
+                      ? "cursor-pointer rounded-lg px-2 hover:bg-[var(--pill-bg)] active:scale-[0.99]"
+                      : ""
+                  }`}
                 >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">
-                      {item.title}
-                    </h3>
-                    <span className="tabular-nums shrink-0 text-[11.5px] text-[var(--text-muted)]">
-                      {formatNewsDate(item.publishedAt, lang)}
-                    </span>
+                  <h3 className="text-[13px] font-semibold leading-snug text-[var(--text-primary)]">
+                    {item.title}
+                  </h3>
+                  <div className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+                    {formatNewsDate(item.publishedAt, lang)}
                   </div>
                   <p className="select-text mt-1 line-clamp-2 text-[12px] leading-relaxed text-[var(--text-secondary)]">
                     {item.summary}

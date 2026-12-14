@@ -76,3 +76,10 @@ export interface LauncherUpdateInfo {
   url: string;
   sha256?: string | null;
 }
+
+export interface CrashDiagnosis {
+  code: string;
+  actionKind: "increase_ram" | "verify_files" | "open_logs" | "copy_report";
+  exitCode: number;
+  snippet: string;
+}

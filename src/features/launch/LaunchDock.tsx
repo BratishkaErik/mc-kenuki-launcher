@@ -1,16 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowDown, Check, ChevronDown, Clock, Play, X } from "lucide-react";
+import { AlertCircle, ArrowDown, Check, ChevronDown, Clock, Copy, Play, Square, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { ProgressEvent } from "../../types";
+import { LangCode } from "../../i18n";
+import { CrashDiagnosis, ProgressEvent } from "../../types";
+import { formatLastLaunch } from "../../utils/dateFormat";
 
 interface LaunchDockProps {
   busy: boolean;
+  gameRunning?: boolean;
+  stoppingGame?: boolean;
   serverOnline: boolean;
   apiReachable: boolean;
   hasOfflineClient: boolean;
+  lastLaunchedAt?: string | null;
+  lang?: LangCode;
   progress: ProgressEvent | null;
   error: string | null;
   lastGameCrashed: boolean;
+  crashDiagnosis?: CrashDiagnosis | null;
+  currentRamMb?: number;
   labels: {
     readyToPlay: string;
     readySub: string;
@@ -43,10 +51,31 @@ interface LaunchDockProps {
     etaSec: (s: number) => string;
     etaMin: (m: number) => string;
     etaMinSec: (m: number, s: number) => string;
+    lastLaunch: string;
+    neverLaunched: string;
+    gameRunningTitle: string;
+    gameRunningSub: string;
+    stopGame: string;
+    stoppingGame: string;
+    copyReport: string;
+    reportCopied: string;
+    crashOutOfMemoryTitle: string;
+    crashOutOfMemoryBody: string;
+    crashIncreaseRamBtn: (gb: number) => string;
+    crashModConflictTitle: string;
+    crashModConflictBody: string;
+    crashGraphicsTitle: string;
+    crashGraphicsBody: string;
+    crashJavaTitle: string;
+    crashJavaBody: string;
+    crashUnknownTitle: (code: number) => string;
+    crashUnknownBody: string;
   };
   onPlay: (connectToServer: boolean) => void;
+  onStopGame?: () => void;
   onInstallClient: () => void;
   onRepairRetry: () => void;
+  onIncreaseRamAndLaunch?: (nextRamMb: number) => void;
   onOpenLogsDir: () => void;
   onDismissError: () => void;
 }
@@ -62,22 +91,31 @@ function formatSpeed(bps: number): string {
 
 export function LaunchDock({
   busy,
+  gameRunning = false,
+  stoppingGame = false,
   serverOnline,
   apiReachable,
   hasOfflineClient,
+  lastLaunchedAt = null,
+  lang = "ru",
   progress,
   error,
   lastGameCrashed,
+  crashDiagnosis = null,
+  currentRamMb = 4096,
   labels,
   onPlay,
+  onStopGame,
   onInstallClient,
   onRepairRetry,
+  onIncreaseRamAndLaunch,
   onOpenLogsDir,
   onDismissError,
 }: LaunchDockProps) {
   const [splitOpen, setSplitOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [errorDetailsOpen, setErrorDetailsOpen] = useState(false);
+  const [reportCopied, setReportCopied] = useState(false);
   const [speedHistory, setSpeedHistory] = useState<number[]>([]);
   const [etaText, setEtaText] = useState<string | null>(null);
   const emaSpeedRef = useRef<number>(0);
@@ -161,7 +199,7 @@ export function LaunchDock({
       ? labels.offlineMode
       : labels.offlineNoClient
     : hasOfflineClient
-      ? labels.readyToPlay
+      ? labels.lastLaunch
       : labels.firstRunTitle;
 
   const statusSub = !serverOnline
@@ -169,7 +207,7 @@ export function LaunchDock({
       ? labels.offlineSub
       : labels.offlineNoClient
     : hasOfflineClient
-      ? labels.readySub
+      ? formatLastLaunch(lastLaunchedAt, lang, labels.neverLaunched)
       : labels.firstRunSub;
 
   const taskLabelMap: Record<string, string> = {
@@ -218,7 +256,7 @@ export function LaunchDock({
   return (
     <footer
       ref={dockRef}
-      className="relative z-25 shrink-0 border-t border-[var(--win-border)] px-6 py-3.5 backdrop-blur-xl"
+      className="relative z-20 shrink-0 border-t border-[var(--win-border)] px-6 py-3.5 backdrop-blur-xl"
       style={{ background: "var(--win-glass)" }}
     >
       <AnimatePresence mode="wait">
@@ -232,88 +270,127 @@ export function LaunchDock({
             className="flex items-center justify-between gap-4"
           >
             <div className="flex flex-col gap-0.5">
-              <span className="text-[13px] font-semibold text-[var(--text-primary)]">
-                {statusTitle}
+              <span className="flex items-center gap-2 text-[13px] font-semibold text-[var(--text-primary)]">
+                {gameRunning && (
+                  <span
+                    className="h-2 w-2 rounded-full animate-pulse"
+                    style={{ background: "var(--status-ok-text)" }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{gameRunning ? labels.gameRunningTitle : statusTitle}</span>
               </span>
               <span className="text-[12px] text-[var(--text-muted)]">
-                {statusSub}
+                {gameRunning ? labels.gameRunningSub : statusSub}
               </span>
             </div>
 
-            <div className="relative inline-flex items-stretch">
-              <div
-                className="inline-flex items-stretch overflow-hidden rounded-xl shadow-[0_10px_26px_-8px_rgba(var(--accent-rgb),0.48)]"
-                style={{
-                  background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
-                  color: "var(--accent-ink)",
-                }}
-              >
-                <button
-                  type="button"
-                  disabled={playDisabled}
-                  onClick={() => {
-                    if (canInstallFirstRun) onInstallClient();
-                    else onPlay(!canPlayOfflineOnly);
+            {gameRunning ? (
+              <div className="flex items-center gap-2">
+                <div
+                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--win-border)] px-4 py-2 text-[13px] font-semibold"
+                  style={{
+                    background: "var(--status-ok-bg)",
+                    color: "var(--status-ok-text)",
                   }}
-                  className={`cta-sheen group inline-flex items-center gap-2.5 px-5 py-2.5 text-[14px] font-bold transition-all duration-150 hover:bg-white/12 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 ${
-                    serverOnline ? "" : "px-6"
-                  }`}
                 >
-                  <Play className="h-3.5 w-3.5 fill-current transition-transform duration-200 group-hover:translate-x-0.5" />
-                  <span>
-                    {canInstallFirstRun
-                      ? labels.installClient
-                      : canPlayOfflineOnly
-                        ? labels.playNoServer
-                        : labels.playKenuki}
-                  </span>
-                </button>
-
-                {serverOnline && (
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ background: "var(--status-ok-text)" }}
+                    aria-hidden="true"
+                  />
+                  <span>{labels.gameRunningTitle}</span>
+                </div>
+                {onStopGame && (
                   <button
                     type="button"
-                    onClick={() => setSplitOpen((prev) => !prev)}
-                    className="grid w-9 place-items-center border-l border-white/20 transition-colors duration-150 hover:bg-black/12"
-                    aria-label="Launch options"
+                    disabled={stoppingGame}
+                    onClick={onStopGame}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-2 text-[12.5px] font-semibold text-[var(--text-secondary)] transition-all duration-150 hover:border-[var(--status-danger-border)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)] active:scale-[0.97] disabled:opacity-50"
                   >
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                        splitOpen ? "rotate-180" : ""
-                      }`}
-                    />
+                    <Square className="h-3 w-3 fill-current" />
+                    <span>{stoppingGame ? labels.stoppingGame : labels.stopGame}</span>
                   </button>
                 )}
               </div>
-
-              <AnimatePresence>
-                {splitOpen && serverOnline && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 6, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.97 }}
-                    transition={{ type: "spring", stiffness: 420, damping: 30 }}
-                    className="absolute bottom-[calc(100%+10px)] right-0 z-50 w-[268px] rounded-xl border border-[var(--win-border)] p-1.5 shadow-2xl"
-                    style={{ background: "var(--win-popover)" }}
+            ) : (
+              <div className="relative inline-flex items-stretch">
+                <div
+                  className="inline-flex items-stretch overflow-hidden rounded-xl"
+                  style={{
+                    background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                    color: "var(--accent-ink)",
+                    boxShadow:
+                      "inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 26px -8px rgba(var(--accent-rgb), 0.48)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    disabled={playDisabled}
+                    onClick={() => {
+                      if (canInstallFirstRun) onInstallClient();
+                      else onPlay(!canPlayOfflineOnly);
+                    }}
+                    className={`cta-sheen group inline-flex items-center gap-2.5 px-5 py-2.5 text-[14px] font-bold transition-all duration-150 hover:bg-white/12 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 ${
+                      serverOnline ? "" : "px-6"
+                    }`}
                   >
+                    <Play className="h-3.5 w-3.5 fill-current transition-transform duration-200 group-hover:translate-x-0.5" />
+                    <span>
+                      {canInstallFirstRun
+                        ? labels.installClient
+                        : canPlayOfflineOnly
+                          ? labels.playNoServer
+                          : labels.playKenuki}
+                    </span>
+                  </button>
+
+                  {serverOnline && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setSplitOpen(false);
-                        onPlay(false);
-                      }}
-                      className="w-full rounded-lg px-2.5 py-2 text-left transition-colors duration-150 hover:bg-[var(--pill-hover)]"
+                      onClick={() => setSplitOpen((prev) => !prev)}
+                      className="grid w-9 place-items-center border-l border-white/20 transition-colors duration-150 hover:bg-black/12"
+                      aria-label="Launch options"
                     >
-                      <div className="text-[13px] font-semibold text-[var(--text-primary)]">
-                        {labels.playNoServer}
-                      </div>
-                      <div className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
-                        {labels.playNoServerHint}
-                      </div>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                          splitOpen ? "rotate-180" : ""
+                        }`}
+                      />
                     </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+                  )}
+                </div>
+
+                <AnimatePresence>
+                  {splitOpen && serverOnline && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                      transition={{ type: "spring", stiffness: 420, damping: 30 }}
+                      className="absolute bottom-[calc(100%+10px)] right-0 z-50 w-[268px] rounded-xl border border-[var(--win-border)] p-1.5 shadow-2xl"
+                      style={{ background: "var(--win-popover)" }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSplitOpen(false);
+                          onPlay(false);
+                        }}
+                        className="w-full rounded-lg px-2.5 py-2 text-left transition-colors duration-150 hover:bg-[var(--pill-hover)]"
+                      >
+                        <div className="text-[13px] font-semibold text-[var(--text-primary)]">
+                          {labels.playNoServer}
+                        </div>
+                        <div className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+                          {labels.playNoServerHint}
+                        </div>
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
           </motion.div>
         ) : (
           <motion.div
@@ -557,72 +634,138 @@ export function LaunchDock({
               borderColor: "var(--status-danger-border)",
             }}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <div
-                  className="flex items-center gap-2 text-[13px] font-bold"
-                  style={{ color: "var(--status-danger-text)" }}
-                >
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>
-                    {isIntegrityError ? labels.errTitleIntegrity : labels.errTitleGeneric}
-                  </span>
-                </div>
-                <p className="select-text text-[12.5px] leading-snug text-[var(--text-secondary)]">
-                  {isIntegrityError ? labels.errBodyIntegrity : error}
-                </p>
-              </div>
+            {(() => {
+              const diagTitle = crashDiagnosis
+                ? crashDiagnosis.code === "out_of_memory"
+                  ? labels.crashOutOfMemoryTitle
+                  : crashDiagnosis.code === "mod_conflict"
+                    ? labels.crashModConflictTitle
+                    : crashDiagnosis.code === "graphics_driver"
+                      ? labels.crashGraphicsTitle
+                      : crashDiagnosis.code === "java_or_launch"
+                        ? labels.crashJavaTitle
+                        : labels.crashUnknownTitle(crashDiagnosis.exitCode)
+                : isIntegrityError
+                  ? labels.errTitleIntegrity
+                  : labels.errTitleGeneric;
 
-              <button
-                type="button"
-                onClick={onDismissError}
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
-                aria-label="Close"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
+              const diagBody = crashDiagnosis
+                ? crashDiagnosis.code === "out_of_memory"
+                  ? labels.crashOutOfMemoryBody
+                  : crashDiagnosis.code === "mod_conflict"
+                    ? labels.crashModConflictBody
+                    : crashDiagnosis.code === "graphics_driver"
+                      ? labels.crashGraphicsBody
+                      : crashDiagnosis.code === "java_or_launch"
+                        ? labels.crashJavaBody
+                        : labels.crashUnknownBody
+                : isIntegrityError
+                  ? labels.errBodyIntegrity
+                  : error;
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={onRepairRetry}
-                className="cta-sheen rounded-lg px-3 py-1 text-[12px] font-bold transition-transform active:scale-[0.98]"
-                style={{
-                  background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
-                  color: "var(--accent-ink)",
-                }}
-              >
-                {labels.errRepairRetry}
-              </button>
-              {lastGameCrashed && (
-                <button
-                  type="button"
-                  onClick={onOpenLogsDir}
-                  className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
-                >
-                  {labels.openLogsFolder}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setErrorDetailsOpen((p) => !p)}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-text)]"
-              >
-                <span>{labels.errTechDetails}</span>
-                <span
-                  className={`inline-block transition-transform duration-200 ease-[var(--ease-out)] ${
-                    errorDetailsOpen ? "rotate-180" : ""
-                  }`}
-                >
-                  ▾
-                </span>
-              </button>
-            </div>
+              const nextRamMb = Math.min(16384, Math.max(6144, currentRamMb + 2048));
+              const canBoostRam =
+                crashDiagnosis?.actionKind === "increase_ram" &&
+                Boolean(onIncreaseRamAndLaunch) &&
+                currentRamMb < 16384;
+
+              return (
+                <>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <div
+                        className="flex items-center gap-2 text-[13px] font-bold"
+                        style={{ color: "var(--status-danger-text)" }}
+                      >
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{diagTitle}</span>
+                      </div>
+                      <p className="select-text text-[12.5px] leading-snug text-[var(--text-secondary)]">
+                        {diagBody}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={onDismissError}
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
+                      aria-label="Close"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (canBoostRam && onIncreaseRamAndLaunch) {
+                          onIncreaseRamAndLaunch(nextRamMb);
+                        } else {
+                          onRepairRetry();
+                        }
+                      }}
+                      className="cta-sheen rounded-lg px-3 py-1 text-[12px] font-bold transition-transform active:scale-[0.98]"
+                      style={{
+                        background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                        color: "var(--accent-ink)",
+                      }}
+                    >
+                      {canBoostRam
+                        ? labels.crashIncreaseRamBtn(Math.round(nextRamMb / 1024))
+                        : labels.errRepairRetry}
+                    </button>
+                    {crashDiagnosis?.snippet && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(
+                            `KenukiMC Crash Report (code=${crashDiagnosis.code}, exit=${crashDiagnosis.exitCode})\n\n${crashDiagnosis.snippet}`
+                          );
+                          setReportCopied(true);
+                          setTimeout(() => setReportCopied(false), 1800);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)] active:scale-[0.97]"
+                      >
+                        {reportCopied ? (
+                          <Check className="h-3 w-3 text-[var(--status-ok-text)]" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                        <span>{reportCopied ? labels.reportCopied : labels.copyReport}</span>
+                      </button>
+                    )}
+                    {lastGameCrashed && (
+                      <button
+                        type="button"
+                        onClick={onOpenLogsDir}
+                        className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)] active:scale-[0.97]"
+                      >
+                        {labels.openLogsFolder}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setErrorDetailsOpen((p) => !p)}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-text)]"
+                    >
+                      <span>{labels.errTechDetails}</span>
+                      <span
+                        className={`inline-block transition-transform duration-200 ease-[var(--ease-out)] ${
+                          errorDetailsOpen ? "rotate-180" : ""
+                        }`}
+                      >
+                        ▾
+                      </span>
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
 
             {errorDetailsOpen && (
-              <div className="select-text max-h-[110px] overflow-y-auto break-all rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
-                {error}
+              <div className="select-text max-h-[110px] overflow-y-auto whitespace-pre-wrap break-all rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
+                {crashDiagnosis?.snippet || error}
               </div>
             )}
           </motion.div>

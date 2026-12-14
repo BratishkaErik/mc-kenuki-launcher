@@ -14,11 +14,11 @@
       {
         "title": "KenukiMC Launcher",
         "width": 800,
-        "height": 560,
+        "height": 590,
         "resizable": true,
         "maximizable": false,
         "minWidth": 700,
-        "minHeight": 500,
+        "minHeight": 560,
         "decorations": false,
         "visible": false
       }

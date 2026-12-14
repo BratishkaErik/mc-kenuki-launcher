@@ -5,9 +5,12 @@ import {
   ChevronDown,
   Copy,
   ExternalLink,
+  FileText,
+  FolderOpen,
   Globe,
   Moon,
   RefreshCw,
+  ShieldCheck,
   Sun,
   SunMoon,
 } from "lucide-react";
@@ -24,6 +27,8 @@ interface SettingsViewProps {
   labels: {
     backToLaunch: string;
     popOutWindow: string;
+    settingsGroupGame: string;
+    settingsGroupAppearance: string;
     ramTitle: string;
     themeTitle: string;
     themeAuto: string;
@@ -38,6 +43,10 @@ interface SettingsViewProps {
     gameFilesTitle: string;
     openFolder: string;
     verifyFiles: string;
+    diagnosticsTitle: string;
+    diagnosticsHint: string;
+    openLogs: string;
+    diagReport: string;
     trayCheckbox: string;
     playerIdLabel: string;
     copy: string;
@@ -53,6 +62,7 @@ interface SettingsViewProps {
   isStandalone?: boolean;
   onUpdate: (patch: Partial<LauncherSettings>) => void;
   onOpenGameDir: () => void;
+  onOpenLogsDir?: () => void;
   onVerifyFiles: () => void;
   onCheckUpdates?: () => Promise<boolean>;
   onOpenDevSimulator?: () => void;
@@ -77,12 +87,14 @@ export function SettingsView({
   isStandalone = false,
   onUpdate,
   onOpenGameDir,
+  onOpenLogsDir,
   onVerifyFiles,
   onCheckUpdates,
   onOpenDevSimulator,
 }: SettingsViewProps) {
   const [langOpen, setLangOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [reportCopied, setReportCopied] = useState(false);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [upToDateNotice, setUpToDateNotice] = useState(false);
   const langRef = useRef<HTMLDivElement | null>(null);
@@ -106,13 +118,26 @@ export function SettingsView({
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const handleCopyDiagReport = () => {
+    const lines = [
+      `KenukiMC Launcher ${appVersion}`,
+      `RAM: ${(settings.ramMb / 1024).toFixed(1)} GB (${settings.ramMb} MB)`,
+      `Player ID: ${session?.dashedUuid ?? "guest"}`,
+      `Game Dir: ${settings.gameDir}`,
+      `Platform: ${typeof navigator !== "undefined" ? navigator.userAgent : "unknown"}`,
+    ];
+    void navigator.clipboard.writeText(lines.join("\n"));
+    setReportCopied(true);
+    setTimeout(() => setReportCopied(false), 1800);
+  };
+
   return (
     <motion.section
       initial={isStandalone ? false : { opacity: 0, scale: 0.98, y: 10 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98, y: 10 }}
       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-      className={`flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto ${
+      className={`flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto ${
         isStandalone
           ? "h-screen p-5 pr-4 text-[var(--text-primary)]"
           : "rounded-2xl border border-[var(--win-border)] p-4 shadow-2xl backdrop-blur-2xl"
@@ -143,284 +168,347 @@ export function SettingsView({
         </div>
       )}
 
-      {/* RAM Allocation */}
-      <div className="flex flex-col gap-2 pt-0.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[14px] font-semibold text-[var(--text-primary)]">
-            {labels.ramTitle}
-          </span>
-          <span className="tabular-nums text-[14px] font-bold text-[var(--accent-text)]">
-            {(settings.ramMb / 1024).toFixed(1)} ГБ
-          </span>
-        </div>
-        <div className="inline-flex gap-1 self-start rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] p-1">
-          {RAM_PRESETS.map((p) => {
-            const active = settings.ramMb === p.mb;
+      {/* Two-group layout with a single hairline divider strictly between sections */}
+      <div className="flex flex-col gap-4 pt-0.5">
+        {/* Group 1: Game */}
+        <div className="flex flex-col gap-2.5">
+          <h3 className="text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
+            {labels.settingsGroupGame}
+          </h3>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-baseline gap-2.5">
+                <span className="text-[13px] font-medium text-[var(--text-secondary)]">
+                  {labels.ramTitle}
+                </span>
+                <span className="tabular-nums text-[13.5px] font-bold text-[var(--text-primary)]">
+                  {(settings.ramMb / 1024).toFixed(1)} ГБ
+                </span>
+              </div>
+              <div className="inline-flex gap-1 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] p-1">
+                {RAM_PRESETS.map((p) => {
+                  const active = settings.ramMb === p.mb;
+                  return (
+                    <motion.button
+                      key={p.mb}
+                      type="button"
+                      whileTap={{ scale: 0.96 }}
+                      onClick={() => onUpdate({ ramMb: p.mb })}
+                      className={`relative rounded-lg px-2.5 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
+                        active
+                          ? "text-[var(--text-primary)]"
+                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId={`ram-pill-${isStandalone ? "win" : "main"}`}
+                          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                          className="segment-pill-active absolute inset-0 rounded-lg border"
+                        />
+                      )}
+                      <span className="relative z-10">{p.label}</span>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </div>
+            {(() => {
+            const ramPct = Math.max(0, Math.min(100, ((settings.ramMb - 2048) / (16384 - 2048)) * 100));
             return (
-              <motion.button
-                key={p.mb}
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                onClick={() => onUpdate({ ramMb: p.mb })}
-                className={`relative rounded-lg px-3 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
-                  active
-                    ? "text-[var(--accent-text)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId={`ram-pill-${isStandalone ? "win" : "main"}`}
-                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                    className="absolute inset-0 rounded-lg bg-[var(--win-popover)] shadow-sm"
-                  />
-                )}
-                <span className="relative z-10">{p.label}</span>
-              </motion.button>
-            );
-          })}
-        </div>
-        {(() => {
-          const ramPct = Math.max(0, Math.min(100, ((settings.ramMb - 2048) / (16384 - 2048)) * 100));
-          return (
-            <div className="relative flex h-5 w-full items-center">
-              <div
-                className="h-2 w-full overflow-hidden rounded-full border border-[var(--win-border)]"
-                style={{ background: "var(--pill-bg)" }}
-              >
+              <div className="relative flex h-5 w-full items-center">
                 <div
-                  className="h-full rounded-full transition-[width] duration-75"
-                  style={{ width: `${ramPct}%`, background: "var(--accent)" }}
+                  className="h-2 w-full overflow-hidden rounded-full border border-[var(--win-border)]"
+                  style={{ background: "var(--pill-bg)" }}
+                >
+                  <div
+                    className="h-full rounded-full transition-[width] duration-75"
+                    style={{ width: `${ramPct}%`, background: "var(--accent)" }}
+                  />
+                </div>
+                <div
+                  className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-md transition-transform duration-150"
+                  style={{
+                    left: `${ramPct}%`,
+                    background: "var(--accent)",
+                    borderColor: "var(--win-bg)",
+                  }}
+                />
+                <input
+                  type="range"
+                  min={2048}
+                  max={16384}
+                  step={512}
+                  value={settings.ramMb}
+                  onChange={(e) => onUpdate({ ramMb: Number(e.target.value) })}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 />
               </div>
+            );
+          })()}
+        </div>
+
+          <div className="flex items-center justify-between gap-4 pt-0.5">
+            <div className="min-w-0">
+              <div className="text-[13px] font-medium text-[var(--text-secondary)]">
+                {labels.gameFilesTitle}
+              </div>
               <div
-                className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-md transition-transform duration-150"
-                style={{
-                  left: `${ramPct}%`,
-                  background: "var(--accent)",
-                  borderColor: "var(--win-bg)",
-                }}
-              />
-              <input
-                type="range"
-                min={2048}
-                max={16384}
-                step={512}
-                value={settings.ramMb}
-                onChange={(e) => onUpdate({ ramMb: Number(e.target.value) })}
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-              />
+                title={settings.gameDir}
+                className="select-text mt-0.5 truncate text-[11.5px] text-[var(--text-muted)]"
+              >
+                {settings.gameDir}
+              </div>
             </div>
-          );
-        })()}
-      </div>
+            <button
+              type="button"
+              onClick={onOpenGameDir}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
+            >
+              <FolderOpen className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+              <span>{labels.openFolder}</span>
+            </button>
+          </div>
 
-      {/* Theme (Segmented Control with Icons) */}
-      <div className="flex items-center justify-between border-t border-[var(--win-border)] pt-2.5">
-        <span className="text-[14px] font-semibold text-[var(--text-primary)]">
-          {labels.themeTitle}
-        </span>
-        <div className="flex gap-1 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] p-1">
-          {(
-            [
-              { mode: "auto", text: labels.themeAuto, Icon: SunMoon },
-              { mode: "dark", text: labels.themeDark, Icon: Moon },
-              { mode: "light", text: labels.themeLight, Icon: Sun },
-            ] as const
-          ).map(({ mode, text, Icon }) => {
-            const active = settings.themeMode === mode;
-            return (
-              <motion.button
-                key={mode}
+          <div className="flex items-center justify-between gap-4 pt-0.5">
+            <div className="min-w-0">
+              <div className="text-[13px] font-medium text-[var(--text-secondary)]">
+                {labels.diagnosticsTitle}
+              </div>
+              <div className="mt-0.5 truncate text-[11.5px] text-[var(--text-muted)]">
+                {labels.diagnosticsHint}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onOpenLogsDir && (
+                <button
+                  type="button"
+                  onClick={onOpenLogsDir}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
+                >
+                  <FileText className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                  <span>{labels.openLogs}</span>
+                </button>
+              )}
+              <button
                 type="button"
-                whileTap={{ scale: 0.96 }}
-                onClick={() => onUpdate({ themeMode: mode })}
-                className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
-                  active
-                    ? "text-[var(--accent-text)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
+                onClick={handleCopyDiagReport}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
               >
-                {active && (
-                  <motion.span
-                    layoutId={`theme-pill-${isStandalone ? "win" : "main"}`}
-                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                    className="absolute inset-0 rounded-lg bg-[var(--win-popover)] shadow-sm"
-                  />
+                {reportCopied ? (
+                  <Check className="h-3.5 w-3.5 text-[var(--status-ok-text)]" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
                 )}
-                <Icon className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
-                <span className="relative z-10">{text}</span>
-              </motion.button>
-            );
-          })}
+                <span>{reportCopied ? labels.copied : labels.diagReport}</span>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onVerifyFiles}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97] disabled:opacity-50"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                <span>{labels.verifyFiles}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-0.5">
+            <span className="text-[13px] font-medium text-[var(--text-secondary)]">
+              {labels.trayCheckbox}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.minimizeToTray}
+              onClick={() => onUpdate({ minimizeToTray: !settings.minimizeToTray })}
+              className="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-[var(--win-border)] p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              style={{
+                background: settings.minimizeToTray ? "var(--accent)" : "var(--pill-bg)",
+              }}
+            >
+              <motion.span
+                animate={{ x: settings.minimizeToTray ? 16 : 0 }}
+                transition={{ type: "spring", stiffness: 520, damping: 32 }}
+                className="h-3.5 w-3.5 rounded-full bg-white shadow-sm"
+              />
+            </button>
+          </div>
         </div>
-      </div>
 
-      {/* Atmosphere / Palette (Color Swatch Orbs + Ambient Glow) */}
-      <div className="flex items-center justify-between border-t border-[var(--win-border)] pt-2.5">
-        <span className="text-[14px] font-semibold text-[var(--text-primary)]">
-          {labels.paletteTitle}
-        </span>
-        <div className="flex gap-1 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] p-1">
-          {(
-            [
-              {
-                mode: "auto",
-                text: labels.paletteAuto,
-                orb: "conic-gradient(from 135deg, #10b981, #f59e0b, #a855f7, #10b981)",
-                glow: "rgba(var(--accent-rgb), 0.45)",
-              },
-              {
-                mode: "emerald",
-                text: labels.paletteEmerald,
-                orb: "linear-gradient(135deg, #10b981, #06b6d4)",
-                glow: "rgba(16, 185, 129, 0.48)",
-              },
-              {
-                mode: "amber",
-                text: labels.paletteAmber,
-                orb: "linear-gradient(135deg, #f59e0b, #ea580c)",
-                glow: "rgba(245, 158, 11, 0.48)",
-              },
-              {
-                mode: "amethyst",
-                text: labels.paletteAmethyst,
-                orb: "linear-gradient(135deg, #a855f7, #ec4899)",
-                glow: "rgba(168, 85, 247, 0.48)",
-              },
-            ] as const
-          ).map(({ mode, text, orb, glow }) => {
-            const active = settings.paletteMode === mode;
-            return (
-              <motion.button
-                key={mode}
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                onClick={() => onUpdate({ paletteMode: mode })}
-                className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
-                  active
-                    ? "text-[var(--accent-text)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId={`palette-pill-${isStandalone ? "win" : "main"}`}
-                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                    className="absolute inset-0 rounded-lg bg-[var(--win-popover)]"
-                    style={{
-                      boxShadow: `0 0 14px -3px ${glow}`,
-                    }}
-                  />
-                )}
-                <span
-                  className={`relative z-10 h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200 ${
-                    active ? "scale-110" : "opacity-85"
+        {/* Group 2: Interface */}
+        <div className="flex flex-col gap-2.5 border-t border-[var(--win-border)] pt-3.5">
+          <h3 className="text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
+            {labels.settingsGroupAppearance}
+          </h3>
+          <div className="flex items-center justify-between">
+            <span className="text-[13px] font-medium text-[var(--text-secondary)]">
+              {labels.themeTitle}
+          </span>
+          <div className="flex gap-1 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] p-1">
+            {(
+              [
+                { mode: "auto", text: labels.themeAuto, Icon: SunMoon },
+                { mode: "dark", text: labels.themeDark, Icon: Moon },
+                { mode: "light", text: labels.themeLight, Icon: Sun },
+              ] as const
+            ).map(({ mode, text, Icon }) => {
+              const active = settings.themeMode === mode;
+              return (
+                <motion.button
+                  key={mode}
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => onUpdate({ themeMode: mode })}
+                  className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
+                    active
+                      ? "text-[var(--text-primary)]"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   }`}
-                  style={{
-                    background: orb,
-                    boxShadow: active ? `0 0 8px ${glow}` : undefined,
-                  }}
-                  aria-hidden="true"
-                />
-                <span className="relative z-10">{text}</span>
-              </motion.button>
-            );
-          })}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId={`theme-pill-${isStandalone ? "win" : "main"}`}
+                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                      className="segment-pill-active absolute inset-0 rounded-lg border"
+                    />
+                  )}
+                  <Icon className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="relative z-10">{text}</span>
+                </motion.button>
+              );
+            })}
+          </div>
         </div>
-      </div>
 
-      {/* Language */}
-      <div className="flex items-center justify-between border-t border-[var(--win-border)] pt-2.5">
-        <span className="text-[14px] font-semibold text-[var(--text-primary)]">
-          {labels.langTitle}
-        </span>
-        <div ref={langRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setLangOpen((prev) => !prev)}
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--pill-hover)]"
-          >
-            <Globe className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-            <span>{currentLangLabel}</span>
-            <ChevronDown className="h-3 w-3 text-[var(--text-secondary)]" />
-          </button>
-
-          <AnimatePresence>
-            {langOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                transition={{ type: "spring", stiffness: 420, damping: 30 }}
-                className="absolute bottom-[calc(100%+8px)] right-0 z-50 min-w-[160px] rounded-xl border border-[var(--win-border)] p-1.5 shadow-2xl"
-                style={{ background: "var(--win-popover)" }}
-              >
-                {LANGUAGE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.code}
-                    type="button"
-                    onClick={() => {
-                      onUpdate({ language: opt.code });
-                      setLangOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--pill-hover)] ${
-                      opt.code === lang
-                        ? "font-semibold text-[var(--accent-text)]"
-                        : "text-[var(--text-primary)]"
+        <div className="flex items-center justify-between">
+          <span className="text-[13px] font-medium text-[var(--text-secondary)]">
+            {labels.paletteTitle}
+          </span>
+          <div className="flex gap-1 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] p-1">
+            {(
+              [
+                {
+                  mode: "auto",
+                  text: labels.paletteAuto,
+                  orb: "conic-gradient(from 135deg, #10b981, #f59e0b, #a855f7, #10b981)",
+                  glow: "rgba(var(--accent-rgb), 0.35)",
+                },
+                {
+                  mode: "emerald",
+                  text: labels.paletteEmerald,
+                  orb: "linear-gradient(135deg, #10b981, #06b6d4)",
+                  glow: "rgba(16, 185, 129, 0.38)",
+                },
+                {
+                  mode: "amber",
+                  text: labels.paletteAmber,
+                  orb: "linear-gradient(135deg, #f59e0b, #ea580c)",
+                  glow: "rgba(245, 158, 11, 0.38)",
+                },
+                {
+                  mode: "amethyst",
+                  text: labels.paletteAmethyst,
+                  orb: "linear-gradient(135deg, #a855f7, #ec4899)",
+                  glow: "rgba(168, 85, 247, 0.38)",
+                },
+              ] as const
+            ).map(({ mode, text, orb, glow }) => {
+              const active = settings.paletteMode === mode;
+              return (
+                <motion.button
+                  key={mode}
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => onUpdate({ paletteMode: mode })}
+                  className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12.5px] font-semibold transition-colors duration-150 ${
+                    active
+                      ? "text-[var(--text-primary)]"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId={`palette-pill-${isStandalone ? "win" : "main"}`}
+                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                      className="segment-pill-active absolute inset-0 rounded-lg border"
+                    />
+                  )}
+                  <span
+                    className={`relative z-10 h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200 ${
+                      active ? "scale-110" : "opacity-85"
                     }`}
-                  >
-                    <span>{opt.label}</span>
-                  </button>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
-
-      {/* Game Files */}
-      <div className="flex items-center justify-between gap-4 border-t border-[var(--win-border)] pt-2.5">
-        <div className="min-w-0">
-          <div className="text-[14px] font-semibold text-[var(--text-primary)]">
-            {labels.gameFilesTitle}
-          </div>
-          <div className="select-text mt-0.5 truncate text-[12px] text-[var(--text-muted)]">
-            {settings.gameDir}
+                    style={{
+                      background: orb,
+                      boxShadow: active ? `0 0 8px ${glow}` : undefined,
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span className="relative z-10">{text}</span>
+                </motion.button>
+              );
+            })}
           </div>
         </div>
-        <div className="flex shrink-0 gap-2">
-          <button
-            type="button"
-            onClick={onOpenGameDir}
-            className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--pill-hover)]"
-          >
-            {labels.openFolder}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onVerifyFiles}
-            className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--pill-hover)] disabled:opacity-50"
-          >
-            {labels.verifyFiles}
-          </button>
+
+        <div className="flex items-center justify-between">
+          <span className="text-[13px] font-medium text-[var(--text-secondary)]">
+            {labels.langTitle}
+          </span>
+          <div ref={langRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setLangOpen((prev) => !prev)}
+              className="inline-flex items-center gap-2 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
+            >
+              <Globe className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+              <span>{currentLangLabel}</span>
+              <ChevronDown
+                className={`h-3 w-3 text-[var(--text-secondary)] transition-transform duration-200 ${
+                  langOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            <AnimatePresence>
+              {langOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 30 }}
+                  className="absolute bottom-[calc(100%+8px)] right-0 z-50 min-w-[160px] rounded-xl border border-[var(--win-border)] p-1.5 shadow-2xl"
+                  style={{ background: "var(--win-popover)" }}
+                >
+                  {LANGUAGE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      onClick={() => {
+                        onUpdate({ language: opt.code });
+                        setLangOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--pill-hover)] ${
+                        opt.code === lang
+                          ? "font-semibold text-[var(--text-primary)]"
+                          : "text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      {opt.code === lang && <Check className="h-3.5 w-3.5 text-[var(--accent-text)]" />}
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
       </div>
+      </div>
 
-      {/* Tray & Diagnostics */}
-      <div className="flex flex-col gap-2 border-t border-[var(--win-border)] pt-2.5">
-        <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-[var(--text-primary)]">
-          <input
-            type="checkbox"
-            checked={settings.minimizeToTray}
-            onChange={(e) => onUpdate({ minimizeToTray: e.target.checked })}
-            className="h-4 w-4 accent-[var(--accent)]"
-          />
-          <span>{labels.trayCheckbox}</span>
-        </label>
-
-        <div className="flex flex-col gap-1.5 text-[12px] text-[var(--text-muted)]">
+      {/* Quiet Footer (account ID + version/updates) */}
+      <div className="mt-auto flex flex-col gap-1 border-t border-[var(--win-border)] pt-2.5 text-[12px] text-[var(--text-muted)]">
           {session && (
             <div className="flex items-center gap-2">
               <span className="shrink-0 whitespace-nowrap">{labels.playerIdLabel}:</span>
@@ -507,7 +595,6 @@ export function SettingsView({
               </span>
             </div>
           </div>
-        </div>
       </div>
     </motion.section>
   );

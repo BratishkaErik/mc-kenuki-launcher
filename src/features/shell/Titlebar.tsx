@@ -7,6 +7,7 @@ import { PROFILE_URL } from "../../config";
 import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
 import { LauncherSession, LauncherUpdateInfo } from "../../types";
 import { SkinHead } from "../auth/SkinHead";
+import { ProfileButtonVariant } from "../dev/DevSimulator";
 
 interface TitlebarProps {
   session: LauncherSession | null;
@@ -14,6 +15,7 @@ interface TitlebarProps {
   lang: LangCode;
   availableUpdate: LauncherUpdateInfo | null;
   updateProgress: number | null;
+  profileVariant?: ProfileButtonVariant;
   labels: {
     profileOnSite: string;
     signOut: string;
@@ -33,6 +35,7 @@ export function Titlebar({
   lang,
   availableUpdate,
   updateProgress,
+  profileVariant = "b_pill",
   labels,
   onToggleSettings,
   onLogout,
@@ -88,7 +91,7 @@ export function Titlebar({
   return (
     <header
       data-tauri-drag-region
-      className="relative z-30 flex h-12 shrink-0 items-center justify-between px-4 pl-[18px] select-none"
+      className="relative z-40 flex h-12 shrink-0 items-center justify-between px-4 pl-[18px] select-none"
     >
       {/* Brand */}
       <div data-tauri-drag-region className="flex items-center gap-2.5">
@@ -165,9 +168,58 @@ export function Titlebar({
                   setUpdateOpen(false);
                   setProfileOpen((prev) => !prev);
                 }}
-                className="inline-flex h-[30px] items-center gap-2 rounded-full border border-[var(--win-border)] bg-[var(--win-glass)] pl-1 pr-2.5 text-[13px] font-medium text-[var(--text-primary)] backdrop-blur-md transition-colors duration-150 hover:bg-[var(--pill-hover)]"
+                className={
+                  profileVariant === "a_ghost"
+                    ? `group inline-flex h-[30px] items-center gap-2 rounded-lg px-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 ${
+                        profileOpen ? "bg-[var(--pill-hover)]" : "hover:bg-[var(--pill-hover)]"
+                      }`
+                    : profileVariant === "c_aura"
+                      ? `group inline-flex h-[30px] items-center gap-2 rounded-xl border px-2 text-[13px] font-semibold text-[var(--text-primary)] transition-all duration-150 active:scale-[0.97] ${
+                          profileOpen
+                            ? "border-[var(--pill-active-border)] bg-[var(--pill-hover)]"
+                            : "border-[var(--win-border)] bg-[var(--pill-bg)] hover:border-[var(--pill-active-border)] hover:bg-[var(--pill-hover)]"
+                        }`
+                      : `inline-flex h-[30px] items-center gap-2 rounded-lg border px-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 ${
+                          profileOpen
+                            ? "border-[var(--win-border)] bg-[var(--pill-hover)]"
+                            : "border-[var(--win-border)] bg-[var(--pill-bg)] hover:bg-[var(--pill-hover)]"
+                        }`
+                }
+                style={
+                  profileVariant === "c_aura"
+                    ? { boxShadow: "inset 0 1px 0 var(--win-rim)" }
+                    : undefined
+                }
               >
-                <SkinHead username={session.username} skinUrl={session.skinUrl} size={22} />
+                <span
+                  className={
+                    profileVariant === "c_aura"
+                      ? "grid place-items-center overflow-hidden rounded-[6px] p-[1.5px] transition-transform duration-200 group-hover:scale-105"
+                      : "grid place-items-center overflow-hidden rounded-[5px] ring-1 ring-[var(--win-border)]"
+                  }
+                  style={
+                    profileVariant === "c_aura"
+                      ? {
+                          background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                          boxShadow: "0 0 10px -2px rgba(var(--accent-rgb), 0.45)",
+                        }
+                      : undefined
+                  }
+                >
+                  <span
+                    className={
+                      profileVariant === "c_aura"
+                        ? "grid place-items-center overflow-hidden rounded-[4.5px] bg-[var(--win-bg)]"
+                        : "grid place-items-center"
+                    }
+                  >
+                    <SkinHead
+                      username={session.username}
+                      skinUrl={session.skinUrl}
+                      size={profileVariant === "c_aura" ? 19 : 20}
+                    />
+                  </span>
+                </span>
                 <span className="max-w-[130px] truncate">{session.username}</span>
                 <ChevronDown
                   className={`h-3 w-3 text-[var(--text-secondary)] transition-transform duration-200 ${
@@ -226,14 +278,21 @@ export function Titlebar({
                 onToggleSettings(e.ctrlKey || e.shiftKey);
               }}
               title="Ctrl+Click / Shift+Click — отдельное окно"
-              className={`group grid h-[30px] w-[30px] place-items-center rounded-lg transition-colors duration-150 hover:bg-[var(--pill-hover)] ${
+              className={`group grid h-[30px] w-[30px] place-items-center rounded-lg transition-colors duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.94] ${
                 screen === "settings"
                   ? "bg-[var(--pill-hover)] text-[var(--accent-text)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
               aria-label="Settings"
             >
-              <Settings className="h-4 w-4 transition-transform duration-300 ease-out group-hover:rotate-45" />
+              <motion.span
+                animate={{ rotate: screen === "settings" ? 90 : 0 }}
+                whileHover={{ rotate: screen === "settings" ? 135 : 45 }}
+                transition={{ type: "spring", stiffness: 360, damping: 24 }}
+                className="grid place-items-center"
+              >
+                <Settings className="h-4 w-4" />
+              </motion.span>
             </button>
           </>
         )}
