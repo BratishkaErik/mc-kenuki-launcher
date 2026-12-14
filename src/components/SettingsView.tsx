@@ -154,7 +154,12 @@ export function SettingsView({
           step={512}
           value={settings.ramMb}
           onChange={(e) => onUpdate({ ramMb: Number(e.target.value) })}
-          className="w-full cursor-pointer accent-[var(--accent)]"
+          style={
+            {
+              "--range-pct": `${((settings.ramMb - 2048) / (16384 - 2048)) * 100}%`,
+            } as React.CSSProperties
+          }
+          className="kenuki-range w-full cursor-pointer"
         />
       </div>
 
@@ -309,12 +314,15 @@ export function SettingsView({
 
         <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
           {session ? (
-            <span>
-              {labels.playerIdLabel}: {session.dashedUuid.slice(0, 8)}…{session.dashedUuid.slice(-6)}
+            <span className="flex items-center gap-1.5">
+              <span>{labels.playerIdLabel}:</span>
+              <span className="select-text tabular-nums text-[var(--text-secondary)]">
+                {session.dashedUuid}
+              </span>
               <button
                 type="button"
                 onClick={handleCopyUuid}
-                className="ml-2 font-medium text-[var(--text-secondary)] hover:text-[var(--accent)]"
+                className="ml-1 font-medium text-[var(--text-secondary)] hover:text-[var(--accent)]"
               >
                 {copied ? labels.copied : labels.copy}
               </button>

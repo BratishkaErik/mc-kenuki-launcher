@@ -40,7 +40,7 @@
     "windows": {
       "nsis": {
         "languages": ["Russian", "English"],
-        "displayLanguageSelector": false,
+        "displayLanguageSelector": true,
         "installMode": "currentUser"
       }
     },

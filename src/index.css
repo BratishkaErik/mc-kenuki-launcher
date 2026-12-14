@@ -171,3 +171,37 @@ svg {
   background: var(--win-border);
   border-radius: 999px;
 }
+
+/* Predictable cross-theme range slider (avoids WebView2 accent-color track inversions) */
+.kenuki-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0%,
+    var(--accent) var(--range-pct, 50%),
+    var(--pill-bg) var(--range-pct, 50%),
+    var(--pill-bg) 100%
+  );
+  border: 1px solid var(--win-border);
+  outline: none;
+}
+
+.kenuki-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  border: 2px solid var(--win-bg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out);
+}
+
+.kenuki-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
