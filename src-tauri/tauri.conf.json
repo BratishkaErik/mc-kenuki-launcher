@@ -29,6 +29,21 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "appimage", "dmg"],
+    "publisher": "KenukiMC",
+    "copyright": "© 2026 KenukiMC",
+    "category": "Game",
+    "shortDescription": "Официальный лаунчер KenukiMC (NeoForge 1.21.1)",
+    "longDescription": "Официальный настольный лаунчер для входа на сервер KenukiMC: автоматическая установка Java 21, NeoForge 1.21.1, синхронизация модов и авторизация через Kenuki ID.",
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    },
+    "windows": {
+      "nsis": {
+        "languages": ["Russian", "English"],
+        "displayLanguageSelector": false,
+        "installMode": "currentUser"
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

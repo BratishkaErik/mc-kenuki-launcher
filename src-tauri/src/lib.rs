@@ -150,6 +150,16 @@ fn open_game_dir(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn open_logs_dir(app: AppHandle) -> Result<(), String> {
+    let base = game_dir()?;
+    let logs = base.join("logs");
+    let target = if logs.exists() { logs } else { base };
+    app.opener()
+        .open_path(target.to_string_lossy().as_ref(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn verify_game_files(app: AppHandle) -> Result<(), String> {
     emit_progress(
         &app,
@@ -359,12 +369,23 @@ async fn download_and_run_update(
 
     #[cfg(windows)]
     {
-        Command::new(&target)
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let current_exe = std::env::current_exe()
+            .map_err(|e| format!("Failed to locate launcher executable: {e}"))?;
+        let installer_str = target.to_string_lossy().replace('"', "\"\"");
+        let exe_str = current_exe.to_string_lossy().replace('"', "\"\"");
+        let script = format!(
+            "ping -n 2 127.0.0.1 >nul & \"{installer_str}\" /S & start \"\" \"{exe_str}\""
+        );
+        Command::new("cmd")
+            .args(["/C", &script])
+            .creation_flags(CREATE_NO_WINDOW)
             .spawn()
-            .map_err(|e| format!("Failed to start installer: {e}"))?;
+            .map_err(|e| format!("Failed to start updater: {e}"))?;
         let app_cl = app.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(350));
+            std::thread::sleep(std::time::Duration::from_millis(250));
             app_cl.exit(0);
         });
     }
@@ -382,6 +403,13 @@ async fn download_and_run_update(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let show_item = MenuItem::with_id(app, "show", "Открыть KenukiMC", true, None::<&str>)?;
@@ -435,6 +463,7 @@ pub fn run() {
             check_api_reachable,
             login_with_sso,
             open_game_dir,
+            open_logs_dir,
             verify_game_files,
             sync_and_launch,
             download_and_run_update

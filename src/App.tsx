@@ -117,6 +117,7 @@ export default function App() {
   const [progress, setProgress] = useState<ProgressEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errorDetailsOpen, setErrorDetailsOpen] = useState(false);
+  const [lastGameCrashed, setLastGameCrashed] = useState(false);
   const [clockTick, setClockTick] = useState(0);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [devScenario, setDevScenario] = useState<DevScenario>("real");
@@ -397,6 +398,7 @@ export default function App() {
 
     const unlistenExit = listen<number>("launcher-game-exited", (e) => {
       if (e.payload !== 0) {
+        setLastGameCrashed(true);
         setError(t.gameCrashed(e.payload));
       }
     });
@@ -461,12 +463,14 @@ export default function App() {
     setSession(null);
     setShowSettings(false);
     setError(null);
+    setLastGameCrashed(false);
   };
 
   const handlePlay = async (connectToServer: boolean) => {
     if (!session) return;
     setBusy(true);
     setError(null);
+    setLastGameCrashed(false);
     setErrorDetailsOpen(false);
     setProgress({
       stage: "java",
@@ -499,6 +503,7 @@ export default function App() {
     setShowSettings(false);
     setBusy(true);
     setError(null);
+    setLastGameCrashed(false);
     setErrorDetailsOpen(false);
     setProgress({
       stage: "java",
@@ -771,6 +776,15 @@ export default function App() {
                         >
                           {t.errRepairRetry}
                         </button>
+                        {lastGameCrashed && (
+                          <button
+                            type="button"
+                            onClick={() => void invoke("open_logs_dir")}
+                            className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1 text-[12.5px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
+                          >
+                            {t.openLogsFolder}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setErrorDetailsOpen((p) => !p)}

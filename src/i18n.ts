@@ -29,7 +29,14 @@ export const COPY = {
     worldMap: "Карта мира",
     portal: "Портал",
     nowPlaying: "Сейчас в игре",
-    playersCount: (n: number) => (n === 0 ? "Никого" : `${n} игроков`),
+    playersCount: (n: number) => {
+      if (n === 0) return "Никого";
+      const mod10 = n % 10;
+      const mod100 = n % 100;
+      if (mod10 === 1 && mod100 !== 11) return `${n} игрок`;
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} игрока`;
+      return `${n} игроков`;
+    },
     emptyServer: "Сервер пуст — заходи первым!",
     lastLaunch: "Последний запуск",
     neverLaunched: "Ещё не запускался",
@@ -85,6 +92,7 @@ export const COPY = {
     errTechDetails: "Технические детали",
     gameCrashed: (code: number) => `Игра завершилась с ошибкой (код ${code}).`,
     launchStarted: "Запуск Minecraft…",
+    openLogsFolder: "Открыть папку с логами",
     updateAvailable: (ver: string) => `Доступна версия ${ver}`,
     updateInstall: "Обновить и перезапустить",
     updateDownloading: (pct: number) => `Загрузка обновления… ${pct}%`,
@@ -103,7 +111,10 @@ export const COPY = {
     worldMap: "World Map",
     portal: "Portal",
     nowPlaying: "Now Playing",
-    playersCount: (n: number) => (n === 0 ? "Empty" : `${n} players`),
+    playersCount: (n: number) => {
+      if (n === 0) return "Empty";
+      return n === 1 ? "1 player" : `${n} players`;
+    },
     emptyServer: "Server is empty — be the first!",
     lastLaunch: "Last launch",
     neverLaunched: "Never launched",
@@ -159,6 +170,7 @@ export const COPY = {
     errTechDetails: "Technical details",
     gameCrashed: (code: number) => `Minecraft exited with error code ${code}.`,
     launchStarted: "Launching Minecraft…",
+    openLogsFolder: "Open logs folder",
     updateAvailable: (ver: string) => `Update ${ver} available`,
     updateInstall: "Update and restart",
     updateDownloading: (pct: number) => `Downloading update… ${pct}%`,
