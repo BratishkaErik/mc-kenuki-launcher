@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, ExternalLink, Globe } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Copy, ExternalLink, Globe } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
 import { LauncherSession, LauncherSettings } from "../../types";
@@ -134,7 +134,7 @@ export function SettingsView({
           <span className="text-[14px] font-semibold text-[var(--text-primary)]">
             {labels.ramTitle}
           </span>
-          <span className="tabular-nums text-[14px] font-bold text-[var(--accent)]">
+          <span className="tabular-nums text-[14px] font-bold text-[var(--accent-text)]">
             {(settings.ramMb / 1024).toFixed(1)} ГБ
           </span>
         </div>
@@ -146,7 +146,7 @@ export function SettingsView({
               onClick={() => onUpdate({ ramMb: p.mb })}
               className={`rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold transition-colors duration-150 ${
                 settings.ramMb === p.mb
-                  ? "border-[var(--accent)] bg-[rgba(var(--accent-rgb),0.16)] text-[var(--accent)]"
+                  ? "border-[var(--accent-text)] bg-[rgba(var(--accent-rgb),0.15)] text-[var(--accent-text)]"
                   : "border-[var(--win-border)] bg-[var(--pill-bg)] text-[var(--text-secondary)] hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -208,7 +208,7 @@ export function SettingsView({
               onClick={() => onUpdate({ themeMode: mode })}
               className={`rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold transition-colors duration-150 ${
                 settings.themeMode === mode
-                  ? "border-[var(--accent)] bg-[rgba(var(--accent-rgb),0.16)] text-[var(--accent)]"
+                  ? "border-[var(--accent-text)] bg-[rgba(var(--accent-rgb),0.15)] text-[var(--accent-text)]"
                   : "border-[var(--win-border)] bg-[var(--pill-bg)] text-[var(--text-secondary)] hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -238,7 +238,7 @@ export function SettingsView({
               onClick={() => onUpdate({ paletteMode: mode })}
               className={`rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold transition-colors duration-150 ${
                 settings.paletteMode === mode
-                  ? "border-[var(--accent)] bg-[rgba(var(--accent-rgb),0.16)] text-[var(--accent)]"
+                  ? "border-[var(--accent-text)] bg-[rgba(var(--accent-rgb),0.15)] text-[var(--accent-text)]"
                   : "border-[var(--win-border)] bg-[var(--pill-bg)] text-[var(--text-secondary)] hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -284,7 +284,7 @@ export function SettingsView({
                     }}
                     className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--pill-hover)] ${
                       opt.code === lang
-                        ? "font-semibold text-[var(--accent)]"
+                        ? "font-semibold text-[var(--accent-text)]"
                         : "text-[var(--text-primary)]"
                     }`}
                   >
@@ -350,9 +350,16 @@ export function SettingsView({
               <button
                 type="button"
                 onClick={handleCopyUuid}
-                className="shrink-0 whitespace-nowrap font-medium text-[var(--text-secondary)] hover:text-[var(--accent)]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-text)]"
               >
-                {copied ? labels.copied : labels.copy}
+                {copied ? (
+                  <Check className="h-3 w-3 text-[var(--accent-text)]" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                <span className={copied ? "text-[var(--accent-text)]" : ""}>
+                  {copied ? labels.copied : labels.copy}
+                </span>
               </button>
             </div>
           )}
@@ -362,7 +369,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={onOpenDevSimulator}
-                  className="whitespace-nowrap rounded-md border border-[var(--win-border)] bg-[var(--pill-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--pill-hover)]"
+                  className="whitespace-nowrap rounded-md border border-[var(--win-border)] bg-[var(--pill-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--pill-hover)]"
                 >
                   Dev Simulator (Ctrl+Shift+D)
                 </button>

@@ -141,7 +141,7 @@ export function Titlebar({
                       }}
                       className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--pill-hover)] ${
                         opt.code === lang
-                          ? "font-semibold text-[var(--accent)]"
+                          ? "font-semibold text-[var(--accent-text)]"
                           : "text-[var(--text-primary)]"
                       }`}
                     >
@@ -206,7 +206,8 @@ export function Titlebar({
                         setProfileOpen(false);
                         onLogout();
                       }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-rose-400 transition-colors duration-150 hover:bg-[var(--pill-hover)]"
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--pill-hover)]"
+                      style={{ color: "var(--status-danger-text)" }}
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       <span>{labels.signOut}</span>
@@ -227,7 +228,7 @@ export function Titlebar({
               title="Ctrl+Click / Shift+Click — отдельное окно"
               className={`group grid h-[30px] w-[30px] place-items-center rounded-lg transition-colors duration-150 hover:bg-[var(--pill-hover)] ${
                 screen === "settings"
-                  ? "bg-[var(--pill-hover)] text-[var(--accent)]"
+                  ? "bg-[var(--pill-hover)] text-[var(--accent-text)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
               aria-label="Settings"
@@ -248,13 +249,22 @@ export function Titlebar({
                 setUpdateOpen((prev) => !prev);
               }}
               title={labels.updateAvailable(availableUpdate.version)}
-              className="relative grid h-[30px] w-[30px] place-items-center rounded-lg bg-emerald-500/18 text-emerald-400 transition-colors duration-150 hover:bg-emerald-500/28"
+              className="group relative grid h-[30px] w-[30px] place-items-center rounded-lg transition-colors duration-150 hover:brightness-110"
+              style={{
+                background: "var(--status-ok-bg)",
+                color: "var(--status-ok-text)",
+              }}
               aria-label="Update available"
             >
               <ArrowDownToLine
-                className={`h-4 w-4 ${updateProgress !== null ? "animate-bounce" : ""}`}
+                className={`h-4 w-4 transition-transform duration-200 ${
+                  updateProgress !== null ? "animate-bounce" : "group-hover:translate-y-0.5"
+                }`}
               />
-              <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span
+                className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full"
+                style={{ background: "var(--status-ok-text)" }}
+              />
             </button>
 
             <AnimatePresence>
@@ -274,7 +284,11 @@ export function Titlebar({
                     type="button"
                     disabled={updateProgress !== null}
                     onClick={onInstallUpdate}
-                    className="mt-2.5 w-full rounded-lg bg-emerald-500 px-3 py-1.5 text-[12.5px] font-bold text-slate-950 transition-colors hover:bg-emerald-400 disabled:opacity-70"
+                    className="cta-sheen mt-2.5 w-full rounded-lg px-3 py-1.5 text-[12.5px] font-bold transition-all hover:brightness-110 disabled:opacity-70"
+                    style={{
+                      background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                      color: "var(--accent-ink)",
+                    }}
                   >
                     {updateProgress !== null
                       ? labels.updateDownloading(updateProgress)

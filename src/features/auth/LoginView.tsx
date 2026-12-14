@@ -70,7 +70,14 @@ export function LoginView({
       )}
 
       {error && (
-        <div className="max-w-[440px] rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-[12.5px] text-rose-300">
+        <div
+          className="max-w-[440px] rounded-xl border px-4 py-2 text-[12.5px] font-medium"
+          style={{
+            background: "var(--status-danger-bg)",
+            borderColor: "var(--status-danger-border)",
+            color: "var(--status-danger-text)",
+          }}
+        >
           {error}
         </div>
       )}

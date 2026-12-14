@@ -95,7 +95,7 @@ export function ServerDashboard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -6 }}
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-      className="flex min-h-0 flex-1 flex-col"
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto"
     >
       <AnimatePresence>
         {error && (
@@ -103,42 +103,58 @@ export function ServerDashboard({
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            className="mb-3 flex flex-col gap-1.5 rounded-xl border border-rose-500/45 bg-rose-500/12 px-3.5 py-2.5"
+            className="mb-3 flex shrink-0 flex-col gap-1.5 rounded-xl border px-3.5 py-2.5 backdrop-blur-md"
+            style={{
+              background: "var(--status-danger-bg)",
+              borderColor: "var(--status-danger-border)",
+            }}
           >
-            <div className="flex items-center gap-2 text-[13px] font-bold text-rose-300">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{isIntegrityError ? labels.errTitleIntegrity : labels.errTitleGeneric}</span>
-            </div>
-            <p className="select-text text-[12.5px] text-[var(--text-secondary)]">
-              {isIntegrityError ? labels.errBodyIntegrity : error}
-            </p>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={onRepairRetry}
-                className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1 text-[12.5px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                className="flex items-center gap-2 text-[13px] font-bold"
+                style={{ color: "var(--status-danger-text)" }}
               >
-                {labels.errRepairRetry}
-              </button>
-              {lastGameCrashed && (
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{isIntegrityError ? labels.errTitleIntegrity : labels.errTitleGeneric}</span>
+              </div>
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={onOpenLogsDir}
-                  className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1 text-[12.5px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
+                  onClick={onRepairRetry}
+                  className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
                 >
-                  {labels.openLogsFolder}
+                  {labels.errRepairRetry}
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setErrorDetailsOpen((p) => !p)}
-                className="text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent)]"
-              >
-                {labels.errTechDetails} {errorDetailsOpen ? "▴" : "▾"}
-              </button>
+                {lastGameCrashed && (
+                  <button
+                    type="button"
+                    onClick={onOpenLogsDir}
+                    className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
+                  >
+                    {labels.openLogsFolder}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setErrorDetailsOpen((p) => !p)}
+                  className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-text)]"
+                >
+                  <span>{labels.errTechDetails}</span>
+                  <span
+                    className={`inline-block transition-transform duration-200 ease-[var(--ease-out)] ${
+                      errorDetailsOpen ? "rotate-180" : ""
+                    }`}
+                  >
+                    ▾
+                  </span>
+                </button>
+              </div>
             </div>
+            <p className="select-text text-[12.5px] leading-snug text-[var(--text-secondary)]">
+              {isIntegrityError ? labels.errBodyIntegrity : error}
+            </p>
             {errorDetailsOpen && (
-              <div className="select-text mt-1 break-all rounded-lg bg-black/25 px-2.5 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
+              <div className="select-text mt-0.5 break-all rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
                 {error}
               </div>
             )}
@@ -164,7 +180,9 @@ export function ServerDashboard({
                     <span className="tabular-nums">{status.tps.toFixed(1)} TPS</span>
                   </>
                 ) : (
-                  <span className="text-amber-400">{labels.serverOfflineSub}</span>
+                  <span className="font-medium text-[var(--status-warn-text)]">
+                    {labels.serverOfflineSub}
+                  </span>
                 )}
               </div>
             </div>
@@ -186,31 +204,39 @@ export function ServerDashboard({
                     <button
                       type="button"
                       onClick={() => void openUrl(BLUEMAP_URL)}
-                      className="transition-colors hover:text-[var(--accent)]"
+                      className="group inline-flex items-center gap-0.5 transition-colors hover:text-[var(--accent-text)]"
                     >
-                      {labels.worldMap} ↗
+                      <span>{labels.worldMap}</span>
+                      <span className="inline-block transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                        ↗
+                      </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => void openUrl(SITE_URL)}
-                      className="transition-colors hover:text-[var(--accent)]"
+                      className="group inline-flex items-center gap-0.5 transition-colors hover:text-[var(--accent-text)]"
                     >
-                      {labels.portal} ↗
+                      <span>{labels.portal}</span>
+                      <span className="inline-block transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                        ↗
+                      </span>
                     </button>
                   </div>
                 </>
               ) : (
                 <>
-                  <span className="text-[12.5px] font-semibold text-amber-400">
+                  <span className="text-[12.5px] font-semibold text-[var(--status-warn-text)]">
                     {labels.serverOffline}
                   </span>
                   <button
                     type="button"
                     onClick={onRetryStatus}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
+                    className="group inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
                   >
                     <RefreshCw
-                      className={`h-3.5 w-3.5 ${statusChecking ? "animate-spin" : ""}`}
+                      className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${
+                        statusChecking ? "animate-spin" : "group-hover:rotate-90"
+                      }`}
                     />
                     <span>{labels.retry}</span>
                   </button>

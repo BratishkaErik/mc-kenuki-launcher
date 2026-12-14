@@ -65,7 +65,7 @@
   "versionLabel": "Version",
   "errTitleIntegrity": "Failed to verify game files",
   "errTitleGeneric": "Launch failed",
-  "errBodyIntegrity": "A file may be corrupted or interrupted. Click below to re-download and retry.",
+  "errBodyIntegrity": "A file may be corrupted or interrupted. Re-download it to continue.",
   "errRepairRetry": "Repair and retry",
   "errTechDetails": "Technical details",
   "gameCrashed": "Minecraft exited with error code {{code}}.",

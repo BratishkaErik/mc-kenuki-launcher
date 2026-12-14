@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, Check, ChevronDown, ChevronUp, Clock, Play, X } from "lucide-react";
+import { ArrowDown, Check, ChevronDown, Clock, Play, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { ProgressEvent } from "../../types";
 
@@ -283,7 +283,7 @@ export function LaunchDock({
                     </span>
                     {progress.speedBps ? (
                       <span className="inline-flex items-center gap-1">
-                        <ArrowDown className="h-3 w-3 text-[var(--accent)]" />
+                        <ArrowDown className="h-3 w-3 text-[var(--accent-text)]" />
                         {formatSpeed(progress.speedBps)}
                       </span>
                     ) : null}
@@ -299,7 +299,7 @@ export function LaunchDock({
               </div>
 
               <div className="flex shrink-0 items-center gap-2.5">
-                <span className="tabular-nums text-[13.5px] font-bold text-[var(--accent)]">
+                <span className="tabular-nums text-[13.5px] font-bold text-[var(--accent-text)]">
                   {progress?.percent ?? 0}%
                 </span>
                 <button
@@ -307,14 +307,14 @@ export function LaunchDock({
                   onClick={() => setDetailsOpen((prev) => !prev)}
                   className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
                     detailsOpen
-                      ? "border-[var(--accent)] bg-[rgba(var(--accent-rgb),0.14)] text-[var(--accent)]"
+                      ? "border-[var(--accent-text)] bg-[rgba(var(--accent-rgb),0.15)] text-[var(--accent-text)]"
                       : "border-[var(--win-border)] bg-[var(--pill-bg)] text-[var(--text-primary)] hover:bg-[var(--pill-hover)]"
                   }`}
                 >
                   <span>{labels.details}</span>
-                  <ChevronUp
-                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                      detailsOpen ? "" : "rotate-180"
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ease-[var(--ease-out)] ${
+                      detailsOpen ? "rotate-180" : ""
                     }`}
                   />
                 </button>
@@ -338,11 +338,11 @@ export function LaunchDock({
       <AnimatePresence>
         {busy && detailsOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 8, scale: 0.97 }}
+            initial={{ opacity: 0, y: 6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.97 }}
-            transition={{ type: "spring", stiffness: 420, damping: 30 }}
-            className="absolute bottom-[calc(100%+10px)] right-5 z-50 max-h-[calc(100vh-136px)] w-[366px] overflow-y-auto rounded-2xl border border-[var(--win-border)] p-3.5 shadow-2xl"
+            exit={{ opacity: 0, y: 6, scale: 0.98 }}
+            transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute bottom-[calc(100%+10px)] right-5 z-50 max-h-[calc(100vh-124px)] w-[366px] overflow-y-auto rounded-2xl border border-[var(--win-border)] p-3 shadow-2xl backdrop-blur-2xl"
             style={{ background: "var(--win-popover)" }}
           >
             <div
@@ -350,7 +350,7 @@ export function LaunchDock({
               style={{ background: "var(--win-popover)" }}
             />
 
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-2">
               {/* Header */}
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -374,18 +374,18 @@ export function LaunchDock({
               </div>
 
               {/* Sparkline */}
-              <div className="rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-2">
-                <div className="mb-1 flex items-baseline justify-between text-[11.5px]">
+              <div className="rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5">
+                <div className="mb-0.5 flex items-baseline justify-between text-[11.5px]">
                   <span className="font-medium text-[var(--text-muted)]">
                     {progress?.stage === "verify" ? labels.diskVerifyLabel : labels.networkSpeedLabel}
                   </span>
-                  <span className="tabular-nums text-[12.5px] font-bold text-[var(--accent)]">
+                  <span className="tabular-nums text-[12.5px] font-bold text-[var(--accent-text)]">
                     {progress?.speedBps ? formatSpeed(progress.speedBps) : "0.0 МБ/с"}
                   </span>
                 </div>
                 <svg
                   viewBox={`0 0 ${spark.w} ${spark.h}`}
-                  className="h-[34px] w-full"
+                  className="h-[28px] w-full"
                   preserveAspectRatio="none"
                 >
                   <defs>
@@ -413,12 +413,12 @@ export function LaunchDock({
                   return (
                     <div
                       key={t.id}
-                      className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5"
+                      className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1"
                     >
                       <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold">
                         <span className="flex items-center gap-1.5 text-[var(--text-primary)]">
                           {t.status === "done" ? (
-                            <Check className="h-3 w-3 shrink-0 text-[var(--accent)]" />
+                            <Check className="h-3 w-3 shrink-0 text-[var(--accent-text)]" />
                           ) : t.status === "active" ? (
                             <span
                               className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full"
@@ -432,7 +432,7 @@ export function LaunchDock({
                         <span
                           className={`tabular-nums shrink-0 ${
                             t.status === "done"
-                              ? "text-[var(--accent)]"
+                              ? "text-[var(--accent-text)]"
                               : "text-[var(--text-muted)]"
                           }`}
                         >
@@ -440,7 +440,7 @@ export function LaunchDock({
                         </span>
                       </div>
                       {t.status === "active" && (
-                        <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-black/15">
+                        <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[var(--pill-hover)]">
                           <div
                             className="h-full rounded-full transition-[width] duration-200"
                             style={{
@@ -470,7 +470,7 @@ export function LaunchDock({
                       return (
                         <div
                           key={w.name}
-                          className="flex flex-col gap-1 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5"
+                          className="flex flex-col gap-1 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1"
                         >
                           <div className="flex items-center justify-between gap-2 text-[11.5px]">
                             <span className="truncate font-semibold text-[var(--text-primary)]">
@@ -480,7 +480,7 @@ export function LaunchDock({
                               {formatBytes(w.bytesDone)} / {formatBytes(w.bytesTotal)}
                             </span>
                           </div>
-                          <div className="h-1 w-full overflow-hidden rounded-full bg-black/15">
+                          <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--pill-hover)]">
                             <div
                               className="h-full rounded-full transition-[width] duration-150"
                               style={{ width: `${wPct}%`, background: "var(--accent)" }}
