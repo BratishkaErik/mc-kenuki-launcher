@@ -147,20 +147,39 @@ export function SettingsView({
             </button>
           ))}
         </div>
-        <input
-          type="range"
-          min={2048}
-          max={16384}
-          step={512}
-          value={settings.ramMb}
-          onChange={(e) => onUpdate({ ramMb: Number(e.target.value) })}
-          style={
-            {
-              "--range-pct": `${((settings.ramMb - 2048) / (16384 - 2048)) * 100}%`,
-            } as React.CSSProperties
-          }
-          className="kenuki-range w-full cursor-pointer"
-        />
+        {(() => {
+          const ramPct = Math.max(0, Math.min(100, ((settings.ramMb - 2048) / (16384 - 2048)) * 100));
+          return (
+            <div className="relative flex h-5 w-full items-center">
+              <div
+                className="h-2 w-full overflow-hidden rounded-full border border-[var(--win-border)]"
+                style={{ background: "var(--pill-bg)" }}
+              >
+                <div
+                  className="h-full rounded-full transition-[width] duration-75"
+                  style={{ width: `${ramPct}%`, background: "var(--accent)" }}
+                />
+              </div>
+              <div
+                className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-md transition-transform duration-150"
+                style={{
+                  left: `${ramPct}%`,
+                  background: "var(--accent)",
+                  borderColor: "var(--win-bg)",
+                }}
+              />
+              <input
+                type="range"
+                min={2048}
+                max={16384}
+                step={512}
+                value={settings.ramMb}
+                onChange={(e) => onUpdate({ ramMb: Number(e.target.value) })}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              />
+            </div>
+          );
+        })()}
       </div>
 
       {/* Theme */}

@@ -392,6 +392,10 @@ export default function App() {
       void fetchStatus();
     }, 30_000);
 
+    const releasesPollId = window.setInterval(() => {
+      void fetchNewsOrReleases();
+    }, 5 * 60_000);
+
     const unlistenProgress = listen<ProgressEvent>("launcher-progress", (e) => {
       setProgress(e.payload);
     });
@@ -409,6 +413,7 @@ export default function App() {
 
     return () => {
       window.clearInterval(statusPollId);
+      window.clearInterval(releasesPollId);
       void unlistenProgress.then((u) => u());
       void unlistenExit.then((u) => u());
       void unlistenUpdate.then((u) => u());
@@ -864,7 +869,10 @@ export default function App() {
                             </span>
                             <button
                               type="button"
-                              onClick={() => void fetchStatus()}
+                              onClick={() => {
+                                void fetchStatus();
+                                void fetchNewsOrReleases();
+                              }}
                               className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)]"
                             >
                               <RefreshCw
