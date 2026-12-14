@@ -32,6 +32,8 @@ const DOCK_STYLES: { id: DockMetricsStyle; label: string }[] = [
   { id: "minimal", label: "2. Линия" },
   { id: "steam", label: "3. Два яруса" },
   { id: "bold", label: "4. Bold Focus" },
+  { id: "rightFull", label: "5. Право (полный)" },
+  { id: "rightClean", label: "6. Право (чистый)" },
 ];
 
 export function DevSimulatorWindow({ onOpenSettingsWindow }: { onOpenSettingsWindow: () => void }) {

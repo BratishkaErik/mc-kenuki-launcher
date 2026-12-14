@@ -299,6 +299,34 @@ export function LaunchDock({
                     </div>
                   ) : null}
                 </div>
+              ) : dockStyle === "rightFull" || dockStyle === "rightClean" ? (
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                  <span className="truncate font-semibold text-[var(--text-primary)]">
+                    {progress?.message ?? labels.readyToPlay}
+                  </span>
+                  {progress?.bytesTotal ? (
+                    <div className="flex shrink-0 items-center gap-2.5 tabular-nums text-[12px] font-medium text-[var(--text-secondary)]">
+                      {dockStyle === "rightFull" ? (
+                        <span>
+                          {formatBytes(progress.bytesDone ?? 0)} / {formatBytes(progress.bytesTotal)}
+                        </span>
+                      ) : null}
+                      {progress.speedBps ? (
+                        <span className="inline-flex items-center gap-1">
+                          <ArrowDown className="h-3 w-3 text-[var(--accent)]" />
+                          {formatSpeed(progress.speedBps)}
+                        </span>
+                      ) : null}
+                      {eta ? (
+                        <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+                          <Clock className="h-3 w-3" />
+                          {eta}
+                        </span>
+                      ) : null}
+                      <span className="h-3.5 w-px bg-[var(--win-border)]" />
+                    </div>
+                  ) : null}
+                </div>
               ) : dockStyle === "bold" ? (
                 <div className="flex min-w-0 items-baseline gap-2.5">
                   <span className="truncate text-[13.5px] font-bold text-[var(--text-primary)]">
