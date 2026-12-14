@@ -403,8 +403,8 @@ export function LaunchDock({
                 </svg>
               </div>
 
-              {/* 2x2 Stages */}
-              <div className="grid grid-cols-2 gap-1.5">
+              {/* Single-column Stages (no truncation) */}
+              <div className="flex flex-col gap-1.5">
                 {tasks.map((t) => {
                   const pctBar =
                     t.status === "done"
@@ -417,8 +417,8 @@ export function LaunchDock({
                       key={t.id}
                       className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5"
                     >
-                      <div className="mb-1 flex items-center justify-between gap-1 text-[11px] font-semibold">
-                        <span className="flex items-center gap-1.5 truncate text-[var(--text-primary)]">
+                      <div className="mb-1 flex items-center justify-between gap-2 text-[11.5px] font-semibold">
+                        <span className="flex items-center gap-1.5 text-[var(--text-primary)]">
                           {t.status === "done" ? (
                             <Check className="h-3 w-3 shrink-0 text-[var(--accent)]" />
                           ) : t.status === "active" ? (
@@ -429,7 +429,7 @@ export function LaunchDock({
                           ) : (
                             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--text-muted)]/40" />
                           )}
-                          <span className="truncate">{taskLabelMap[t.id] ?? t.id}</span>
+                          <span>{taskLabelMap[t.id] ?? t.id}</span>
                         </span>
                         <span
                           className={`tabular-nums shrink-0 ${

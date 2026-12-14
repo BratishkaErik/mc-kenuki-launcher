@@ -79,6 +79,6 @@
   "upToDate": "Up to date",
   "downloadDetailsTitle": "Download details",
   "networkSpeedLabel": "Network speed",
-  "diskVerifyLabel": "SHA-256 verification",
+  "diskVerifyLabel": "Verifying files",
   "activeThreadsLabel": "Active transfers"
 }

@@ -51,8 +51,19 @@ export function Titlebar({
         setUpdateOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setProfileOpen(false);
+        setLangOpen(false);
+        setUpdateOpen(false);
+      }
+    };
     document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, []);
 
   const currentLangLabel = LANGUAGE_OPTIONS.find((l) => l.code === lang)?.label ?? "English";
@@ -97,7 +108,11 @@ export function Titlebar({
           <div className="relative">
             <button
               type="button"
-              onClick={() => setLangOpen((prev) => !prev)}
+              onClick={() => {
+                setProfileOpen(false);
+                setUpdateOpen(false);
+                setLangOpen((prev) => !prev);
+              }}
               className="inline-flex h-[30px] items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--pill-hover)]"
             >
               <Globe className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
@@ -144,7 +159,11 @@ export function Titlebar({
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setProfileOpen((prev) => !prev)}
+                onClick={() => {
+                  setLangOpen(false);
+                  setUpdateOpen(false);
+                  setProfileOpen((prev) => !prev);
+                }}
                 className="inline-flex h-[30px] items-center gap-2 rounded-full border border-[var(--win-border)] bg-[var(--win-glass)] pl-1 pr-2.5 text-[13px] font-medium text-[var(--text-primary)] backdrop-blur-md transition-colors duration-150 hover:bg-[var(--pill-hover)]"
               >
                 <SkinHead username={session.username} skinUrl={session.skinUrl} size={22} />
@@ -198,7 +217,12 @@ export function Titlebar({
 
             <button
               type="button"
-              onClick={(e) => onToggleSettings(e.ctrlKey || e.shiftKey)}
+              onClick={(e) => {
+                setProfileOpen(false);
+                setLangOpen(false);
+                setUpdateOpen(false);
+                onToggleSettings(e.ctrlKey || e.shiftKey);
+              }}
               title="Ctrl+Click / Shift+Click — отдельное окно"
               className={`group grid h-[30px] w-[30px] place-items-center rounded-lg transition-colors duration-150 hover:bg-[var(--pill-hover)] ${
                 screen === "settings"
@@ -217,7 +241,11 @@ export function Titlebar({
           <div className="relative">
             <button
               type="button"
-              onClick={() => setUpdateOpen((prev) => !prev)}
+              onClick={() => {
+                setProfileOpen(false);
+                setLangOpen(false);
+                setUpdateOpen((prev) => !prev);
+              }}
               title={labels.updateAvailable(availableUpdate.version)}
               className="relative grid h-[30px] w-[30px] place-items-center rounded-lg bg-emerald-500/18 text-emerald-400 transition-colors duration-150 hover:bg-emerald-500/28"
               aria-label="Update available"

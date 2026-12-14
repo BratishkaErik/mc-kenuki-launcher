@@ -81,6 +81,6 @@
   "upToDate": "Установлена последняя версия",
   "downloadDetailsTitle": "Детали загрузки",
   "networkSpeedLabel": "Скорость сети",
-  "diskVerifyLabel": "Проверка SHA-256",
+  "diskVerifyLabel": "Проверка файлов",
   "activeThreadsLabel": "Активные потоки"
 }
