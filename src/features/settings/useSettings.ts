@@ -6,10 +6,14 @@ import { resolveLanguage } from "../../i18n";
 
 const SETTINGS_CHANNEL = "kenuki-settings-sync";
 
-function resolveThemeByClock(mode: LauncherSettings["themeMode"]): "dark" | "light" {
+function getSystemPrefersDark(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return true;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+function resolveTheme(mode: LauncherSettings["themeMode"], systemDark: boolean): "dark" | "light" {
   if (mode === "dark" || mode === "light") return mode;
-  const h = new Date().getHours();
-  return h >= 7 && h < 19 ? "light" : "dark";
+  return systemDark ? "dark" : "light";
 }
 
 function resolvePaletteByClock(
@@ -33,12 +37,13 @@ export function useSettings() {
     gameDir: "",
   });
   const [clockTick, setClockTick] = useState(0);
+  const [systemDark, setSystemDark] = useState<boolean>(() => getSystemPrefersDark());
 
   const lang = useMemo(() => resolveLanguage(settings.language), [settings.language]);
 
   const activeTheme = useMemo(
-    () => resolveThemeByClock(settings.themeMode),
-    [settings.themeMode, clockTick]
+    () => resolveTheme(settings.themeMode, systemDark),
+    [settings.themeMode, systemDark]
   );
   const activePalette = useMemo(
     () => resolvePaletteByClock(settings.paletteMode),
@@ -52,7 +57,16 @@ export function useSettings() {
 
   useEffect(() => {
     const id = setInterval(() => setClockTick((n) => n + 1), 60_000);
-    return () => clearInterval(id);
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return () => clearInterval(id);
+    }
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSchemeChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener("change", onSchemeChange);
+    return () => {
+      clearInterval(id);
+      mq.removeEventListener("change", onSchemeChange);
+    };
   }, []);
 
   useEffect(() => {
