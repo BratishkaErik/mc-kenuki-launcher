@@ -92,7 +92,6 @@ export default function App() {
   const handleCloseSettings = useCallback(() => setShowSettings(false), []);
   const {
     devScenario,
-    profileVariant,
     openDevWindow,
     effectiveSession,
     effectiveStatus,
@@ -192,7 +191,6 @@ export default function App() {
           lang={lang}
           availableUpdate={effectiveUpdate}
           updateProgress={updateProgress}
-          profileVariant={profileVariant}
           labels={t}
           onToggleSettings={(popOut) => {
             if (popOut) {

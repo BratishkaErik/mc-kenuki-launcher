@@ -7,7 +7,6 @@ import { PROFILE_URL } from "../../config";
 import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
 import { LauncherSession, LauncherUpdateInfo } from "../../types";
 import { SkinHead } from "../auth/SkinHead";
-import { ProfileButtonVariant } from "../dev/DevSimulator";
 
 interface TitlebarProps {
   session: LauncherSession | null;
@@ -15,7 +14,6 @@ interface TitlebarProps {
   lang: LangCode;
   availableUpdate: LauncherUpdateInfo | null;
   updateProgress: number | null;
-  profileVariant?: ProfileButtonVariant;
   labels: {
     profileOnSite: string;
     signOut: string;
@@ -35,7 +33,6 @@ export function Titlebar({
   lang,
   availableUpdate,
   updateProgress,
-  profileVariant = "b_pill",
   labels,
   onToggleSettings,
   onLogout,
@@ -168,57 +165,12 @@ export function Titlebar({
                   setUpdateOpen(false);
                   setProfileOpen((prev) => !prev);
                 }}
-                className={
-                  profileVariant === "a_ghost"
-                    ? `group inline-flex h-[30px] items-center gap-2 rounded-lg px-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 ${
-                        profileOpen ? "bg-[var(--pill-hover)]" : "hover:bg-[var(--pill-hover)]"
-                      }`
-                    : profileVariant === "c_aura"
-                      ? `group inline-flex h-[30px] items-center gap-2 rounded-xl border px-2 text-[13px] font-semibold text-[var(--text-primary)] transition-all duration-150 active:scale-[0.97] ${
-                          profileOpen
-                            ? "border-[var(--pill-active-border)] bg-[var(--pill-hover)]"
-                            : "border-[var(--win-border)] bg-[var(--pill-bg)] hover:border-[var(--pill-active-border)] hover:bg-[var(--pill-hover)]"
-                        }`
-                      : `inline-flex h-[30px] items-center gap-2 rounded-lg border px-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 ${
-                          profileOpen
-                            ? "border-[var(--win-border)] bg-[var(--pill-hover)]"
-                            : "border-[var(--win-border)] bg-[var(--pill-bg)] hover:bg-[var(--pill-hover)]"
-                        }`
-                }
-                style={
-                  profileVariant === "c_aura"
-                    ? { boxShadow: "inset 0 1px 0 var(--win-rim)" }
-                    : undefined
-                }
+                className={`group inline-flex h-[30px] items-center gap-2 rounded-lg px-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 ${
+                  profileOpen ? "bg-[var(--pill-hover)]" : "hover:bg-[var(--pill-hover)]"
+                }`}
               >
-                <span
-                  className={
-                    profileVariant === "c_aura"
-                      ? "grid place-items-center overflow-hidden rounded-[6px] p-[1.5px] transition-transform duration-200 group-hover:scale-105"
-                      : "grid place-items-center overflow-hidden rounded-[5px] ring-1 ring-[var(--win-border)]"
-                  }
-                  style={
-                    profileVariant === "c_aura"
-                      ? {
-                          background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
-                          boxShadow: "0 0 10px -2px rgba(var(--accent-rgb), 0.45)",
-                        }
-                      : undefined
-                  }
-                >
-                  <span
-                    className={
-                      profileVariant === "c_aura"
-                        ? "grid place-items-center overflow-hidden rounded-[4.5px] bg-[var(--win-bg)]"
-                        : "grid place-items-center"
-                    }
-                  >
-                    <SkinHead
-                      username={session.username}
-                      skinUrl={session.skinUrl}
-                      size={profileVariant === "c_aura" ? 19 : 20}
-                    />
-                  </span>
+                <span className="grid place-items-center overflow-hidden rounded-[5px] ring-1 ring-[var(--win-border)]">
+                  <SkinHead username={session.username} skinUrl={session.skinUrl} size={20} />
                 </span>
                 <span className="max-w-[130px] truncate">{session.username}</span>
                 <ChevronDown

@@ -137,6 +137,15 @@ pub struct ProgressEvent {
     pub active_workers: Option<Vec<ActiveWorkerProgress>>,
 }
 
+// Stage progression contract (Java -> Game -> Mods -> Launch):
+// Stages run strictly sequentially rather than intermingling slots across phases:
+// later steps depend on earlier artifacts, and parallelizing two stages in the UI
+// breaks linear progress predictability.
+//
+// Worker visibility: `active_workers` is emitted only for large-file sync (`sync.rs`,
+// mods/resources). High-volume small-file batches (game libraries & thousands of assets
+// in `installer.rs`) still download concurrently under the hood, but omit `active_workers`
+// to avoid rapid UI thrashing while still reporting aggregate `speed_bps` and counts.
 pub fn make_tasks(
     java: (&str, impl Into<String>),
     game: (&str, impl Into<String>),

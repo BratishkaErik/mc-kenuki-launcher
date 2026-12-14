@@ -7,7 +7,7 @@ import {
   ProgressEvent,
   ServerStatus,
 } from "../../types";
-import { DEV_CHANNEL_NAME, DevScenario, ProfileButtonVariant } from "./DevSimulator";
+import { DEV_CHANNEL_NAME, DevScenario } from "./DevSimulator";
 
 interface DevOverrideInputs {
   isDevWindow: boolean;
@@ -31,7 +31,6 @@ export function useDevOverrides({
   onScenarioChange,
 }: DevOverrideInputs) {
   const [devScenario, setDevScenario] = useState<DevScenario>("real");
-  const [profileVariant, setProfileVariant] = useState<ProfileButtonVariant>("b_pill");
 
   const openDevWindow = useCallback(async () => {
     if (!import.meta.env.DEV) return;
@@ -67,15 +66,10 @@ export function useDevOverrides({
     window.addEventListener("keydown", onKeyDown);
 
     const ch = new BroadcastChannel(DEV_CHANNEL_NAME);
-    ch.onmessage = (
-      e: MessageEvent<{ scenario?: DevScenario; profileVariant?: ProfileButtonVariant }>
-    ) => {
+    ch.onmessage = (e: MessageEvent<{ scenario?: DevScenario }>) => {
       if (e.data?.scenario) {
         setDevScenario(e.data.scenario);
         onScenarioChange();
-      }
-      if (e.data?.profileVariant) {
-        setProfileVariant(e.data.profileVariant);
       }
     };
 
@@ -190,7 +184,6 @@ export function useDevOverrides({
 
   return {
     devScenario,
-    profileVariant,
     openDevWindow,
     effectiveSession,
     effectiveStatus,

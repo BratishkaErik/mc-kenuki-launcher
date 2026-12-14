@@ -100,6 +100,8 @@ struct LibraryDownloads {
 struct LibraryArtifact {
     path: String,
     url: String,
+    #[serde(default)]
+    size: u64,
 }
 
 pub async fn ensure_neoforge_installed(
@@ -311,27 +313,29 @@ async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> 
     }
 
     let libraries_dir = root.join("libraries");
-    let missing_libs: Vec<LibraryArtifact> = parsed
+    let missing_libs: Vec<(String, PathBuf, u64)> = parsed
         .libraries
         .into_iter()
         .filter_map(|lib| lib.downloads.and_then(|d| d.artifact))
         .filter(|artifact| !libraries_dir.join(&artifact.path).exists())
+        .map(|artifact| {
+            let target = libraries_dir.join(&artifact.path);
+            (artifact.url, target, artifact.size)
+        })
         .collect();
 
-    let total_libs = missing_libs.len();
-    for (idx, artifact) in missing_libs.into_iter().enumerate() {
-        let done = idx + 1;
-        let pct = 28 + (((done * 12) / total_libs.max(1)) as u8);
-        emit_game_progress(
+    if !missing_libs.is_empty() {
+        // Libraries are small/medium files: download concurrently for speed + live `speed_bps`,
+        // without populating `active_workers` (filenames swap too fast for the UI list).
+        download_batch_with_progress(
             app,
-            "vanilla",
-            format!("Загрузка библиотек игры ({done}/{total_libs})…"),
-            pct.min(40),
-            "active",
-            format!("{done}/{total_libs}"),
-        );
-        let target = libraries_dir.join(&artifact.path);
-        download_to_path(&client, &artifact.url, &target).await?;
+            missing_libs,
+            8,
+            "Загрузка библиотек игры",
+            28,
+            12,
+        )
+        .await?;
     }
 
     Ok(parsed.asset_index.id)
@@ -349,8 +353,7 @@ async fn ensure_assets(app: &AppHandle, root: &Path, asset_index_id: &str) -> Re
 
     let objects_dir = root.join("assets").join("objects");
     let mut seen_hashes = HashSet::new();
-    let mut missing: Vec<(String, u64)> = Vec::new();
-    let mut total_bytes: u64 = 0;
+    let mut missing: Vec<(String, PathBuf, u64)> = Vec::new();
 
     for obj in parsed.objects.into_values() {
         if obj.hash.len() < 2 || !seen_hashes.insert(obj.hash.clone()) {
@@ -359,21 +362,46 @@ async fn ensure_assets(app: &AppHandle, root: &Path, asset_index_id: &str) -> Re
         let prefix = &obj.hash[..2];
         let target = objects_dir.join(prefix).join(&obj.hash);
         if !target.exists() {
-            total_bytes += obj.size;
-            missing.push((obj.hash, obj.size));
+            let url = format!("https://resources.download.minecraft.net/{prefix}/{hash}", hash = obj.hash);
+            missing.push((url, target, obj.size));
         }
     }
 
-    if missing.is_empty() {
+    if !missing.is_empty() {
+        // Thousands of tiny asset objects: 16 concurrent fetches with throttled aggregate speed.
+        download_batch_with_progress(
+            app,
+            missing,
+            16,
+            "Загрузка текстур и звуков",
+            28,
+            12,
+        )
+        .await?;
+    }
+
+    Ok(())
+}
+
+async fn download_batch_with_progress(
+    app: &AppHandle,
+    items: Vec<(String, PathBuf, u64)>,
+    concurrency: usize,
+    label_prefix: &str,
+    pct_start: u8,
+    pct_span: u8,
+) -> Result<(), String> {
+    let total_count = items.len();
+    if total_count == 0 {
         return Ok(());
     }
 
-    let total_count = missing.len();
+    let total_bytes: u64 = items.iter().map(|(_, _, sz)| *sz).sum();
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .build()
         .map_err(|e| e.to_string())?;
-    let sem = Arc::new(Semaphore::new(16));
+    let sem = Arc::new(Semaphore::new(concurrency));
     let done_count = Arc::new(AtomicUsize::new(0));
     let done_bytes = Arc::new(AtomicU64::new(0));
     let started = Instant::now();
@@ -384,10 +412,10 @@ async fn ensure_assets(app: &AppHandle, root: &Path, asset_index_id: &str) -> Re
         app,
         ProgressEvent {
             stage: "vanilla".to_string(),
-            message: format!("Загрузка текстур и звуков (0/{total_count})…"),
-            percent: 28,
+            message: format!("{label_prefix} (0/{total_count})…"),
+            percent: pct_start,
             bytes_done: Some(0),
-            bytes_total: Some(total_bytes),
+            bytes_total: (total_bytes > 0).then_some(total_bytes),
             speed_bps: None,
             tasks: Some(make_tasks(
                 ("done", "Готово"),
@@ -399,24 +427,27 @@ async fn ensure_assets(app: &AppHandle, root: &Path, asset_index_id: &str) -> Re
         },
     );
 
-    for (hash, size) in missing {
+    for (url, target, size_hint) in items {
         let sem_cl = sem.clone();
         let client_cl = client.clone();
-        let objects_cl = objects_dir.clone();
         let done_count_cl = done_count.clone();
         let done_bytes_cl = done_bytes.clone();
         let last_emit_cl = last_emit.clone();
         let app_cl = app.clone();
+        let label = label_prefix.to_string();
 
         join_set.spawn(async move {
             let _permit = sem_cl.acquire().await.map_err(|e| e.to_string())?;
-            let prefix = &hash[..2];
-            let target = objects_cl.join(prefix).join(&hash);
-            let url = format!("https://resources.download.minecraft.net/{prefix}/{hash}");
             download_to_path(&client_cl, &url, &target).await?;
 
+            let actual_size = if size_hint > 0 {
+                size_hint
+            } else {
+                fs::metadata(&target).map(|m| m.len()).unwrap_or(0)
+            };
+
             let dc = done_count_cl.fetch_add(1, Ordering::Relaxed) + 1;
-            let db = done_bytes_cl.fetch_add(size, Ordering::Relaxed) + size;
+            let db = done_bytes_cl.fetch_add(actual_size, Ordering::Relaxed) + actual_size;
 
             let should_emit = if dc == total_count {
                 true
@@ -434,15 +465,15 @@ async fn ensure_assets(app: &AppHandle, root: &Path, asset_index_id: &str) -> Re
             if should_emit {
                 let elapsed = started.elapsed().as_secs_f64().max(0.15);
                 let speed = (db as f64 / elapsed) as u64;
-                let pct = 28 + (((dc * 12) / total_count.max(1)) as u8);
+                let pct = pct_start + (((dc * pct_span as usize) / total_count.max(1)) as u8);
                 emit_progress(
                     &app_cl,
                     ProgressEvent {
                         stage: "vanilla".to_string(),
-                        message: format!("Загрузка текстур и звуков ({dc}/{total_count})…"),
-                        percent: pct.min(40),
-                        bytes_done: Some(db.min(total_bytes.max(db))),
-                        bytes_total: Some(total_bytes.max(db)),
+                        message: format!("{label} ({dc}/{total_count})…"),
+                        percent: pct.min(pct_start + pct_span),
+                        bytes_done: Some(db),
+                        bytes_total: (total_bytes > 0).then(|| total_bytes.max(db)),
                         speed_bps: Some(speed),
                         tasks: Some(make_tasks(
                             ("done", "Готово"),
@@ -461,7 +492,7 @@ async fn ensure_assets(app: &AppHandle, root: &Path, asset_index_id: &str) -> Re
     while let Some(res) = join_set.join_next().await {
         match res {
             Ok(inner) => inner?,
-            Err(e) => return Err(format!("Asset download task failed: {e}")),
+            Err(e) => return Err(format!("Batch download task failed: {e}")),
         }
     }
 
