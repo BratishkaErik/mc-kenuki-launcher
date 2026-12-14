@@ -2,6 +2,7 @@ mod auth;
 mod installer;
 mod java;
 mod launch;
+mod mc_defaults;
 mod models;
 mod sync;
 
@@ -321,6 +322,9 @@ async fn sync_and_launch(
             next_cfg.last_launched_at = Some(ts);
             let _ = save_config(&next_cfg);
         }
+
+        let instance_dir = game_dir()?;
+        mc_defaults::ensure_first_run_defaults(&instance_dir, resolve_rust_locale(&next_cfg.language))?;
 
         launch::launch_game(
             &app,

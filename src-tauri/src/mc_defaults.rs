@@ -1,0 +1,154 @@
+use std::fs;
+use std::path::Path;
+
+/// Seed safe Minecraft client defaults (`options.txt` and `servers.dat`) without
+/// clobbering existing player preferences.
+pub fn ensure_first_run_defaults(game_dir: &Path, launcher_locale: &str) -> Result<(), String> {
+    fs::create_dir_all(game_dir).map_err(|e| e.to_string())?;
+    ensure_options_txt(&game_dir.join("options.txt"), launcher_locale)?;
+    ensure_servers_dat(&game_dir.join("servers.dat"))?;
+    Ok(())
+}
+
+fn ensure_options_txt(path: &Path, launcher_locale: &str) -> Result<(), String> {
+    let mc_lang = if launcher_locale == "ru" {
+        "ru_ru"
+    } else {
+        "en_us"
+    };
+
+    if !path.exists() {
+        let initial = format!(
+            "lang:{mc_lang}\nonboardAccessibility:false\nskipMultiplayerWarning:true\n"
+        );
+        return fs::write(path, initial).map_err(|e| e.to_string());
+    }
+
+    let existing = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let has_onboard = existing
+        .lines()
+        .any(|l| l.starts_with("onboardAccessibility:"));
+    let has_skip_warn = existing
+        .lines()
+        .any(|l| l.starts_with("skipMultiplayerWarning:"));
+
+    if has_onboard && has_skip_warn {
+        return Ok(());
+    }
+
+    let mut updated = existing;
+    if !updated.is_empty() && !updated.ends_with('\n') {
+        updated.push('\n');
+    }
+    if !has_onboard {
+        updated.push_str("onboardAccessibility:false\n");
+    }
+    if !has_skip_warn {
+        updated.push_str("skipMultiplayerWarning:true\n");
+    }
+
+    fs::write(path, updated).map_err(|e| e.to_string())
+}
+
+fn ensure_servers_dat(path: &Path) -> Result<(), String> {
+    if path.exists() {
+        return Ok(());
+    }
+    let bytes = encode_default_servers_dat("KenukiMC", "mc.kenuki.dev");
+    fs::write(path, bytes).map_err(|e| e.to_string())
+}
+
+/// Encode an uncompressed big-endian NBT `servers.dat` containing one server
+/// entry with `acceptTextures = 1`.
+fn encode_default_servers_dat(name: &str, ip: &str) -> Vec<u8> {
+    const TAG_END: u8 = 0x00;
+    const TAG_BYTE: u8 = 0x01;
+    const TAG_STRING: u8 = 0x08;
+    const TAG_LIST: u8 = 0x09;
+    const TAG_COMPOUND: u8 = 0x0A;
+
+    fn write_nbt_string(buf: &mut Vec<u8>, s: &str) {
+        let bytes = s.as_bytes();
+        let len = u16::try_from(bytes.len()).expect("NBT string too long");
+        buf.extend_from_slice(&len.to_be_bytes());
+        buf.extend_from_slice(bytes);
+    }
+
+    let mut buf = Vec::with_capacity(96);
+    // Root TAG_Compound("")
+    buf.push(TAG_COMPOUND);
+    write_nbt_string(&mut buf, "");
+
+    // TAG_List("servers") of TAG_Compound, length 1
+    buf.push(TAG_LIST);
+    write_nbt_string(&mut buf, "servers");
+    buf.push(TAG_COMPOUND);
+    buf.extend_from_slice(&1i32.to_be_bytes());
+
+    // Entry 0 fields
+    buf.push(TAG_STRING);
+    write_nbt_string(&mut buf, "name");
+    write_nbt_string(&mut buf, name);
+
+    buf.push(TAG_STRING);
+    write_nbt_string(&mut buf, "ip");
+    write_nbt_string(&mut buf, ip);
+
+    buf.push(TAG_BYTE);
+    write_nbt_string(&mut buf, "acceptTextures");
+    buf.push(1u8);
+
+    // End Entry 0 + End Root
+    buf.push(TAG_END);
+    buf.push(TAG_END);
+
+    buf
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn creates_initial_options_and_servers_dat() {
+        let dir = std::env::temp_dir().join(format!("kenuki_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+
+        ensure_first_run_defaults(&dir, "ru").unwrap();
+
+        let opts = fs::read_to_string(dir.join("options.txt")).unwrap();
+        assert!(opts.contains("lang:ru_ru"));
+        assert!(opts.contains("onboardAccessibility:false"));
+        assert!(opts.contains("skipMultiplayerWarning:true"));
+
+        let dat = fs::read(dir.join("servers.dat")).unwrap();
+        assert_eq!(dat[0], 0x0A); // root TAG_Compound
+        assert_eq!(&dat[dat.len() - 2..], &[0x00, 0x00]); // double TAG_End
+        assert!(dat.windows(b"mc.kenuki.dev".len()).any(|w| w == b"mc.kenuki.dev"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn preserves_existing_lang_and_servers() {
+        let dir = std::env::temp_dir().join(format!("kenuki_test_keep_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        fs::write(dir.join("options.txt"), "lang:en_us\nfov:90\n").unwrap();
+        fs::write(dir.join("servers.dat"), b"custom").unwrap();
+
+        ensure_first_run_defaults(&dir, "ru").unwrap();
+
+        let opts = fs::read_to_string(dir.join("options.txt")).unwrap();
+        assert!(opts.contains("lang:en_us"));
+        assert!(!opts.contains("lang:ru_ru"));
+        assert!(opts.contains("fov:90"));
+        assert!(opts.contains("onboardAccessibility:false"));
+        assert!(opts.contains("skipMultiplayerWarning:true"));
+
+        assert_eq!(fs::read(dir.join("servers.dat")).unwrap(), b"custom");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
