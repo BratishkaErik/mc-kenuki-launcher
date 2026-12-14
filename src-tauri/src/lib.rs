@@ -45,9 +45,58 @@ fn resolve_rust_locale(pref: &str) -> &'static str {
     }
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PublicLauncherProfile {
+    username: String,
+    skin_url: Option<String>,
+    skin_model: String,
+    cape_url: Option<String>,
+}
+
 #[tauri::command]
 fn get_saved_session() -> Option<LauncherSession> {
     load_config().session
+}
+
+#[tauri::command]
+async fn refresh_session_profile() -> Result<Option<LauncherSession>, String> {
+    let mut cfg = load_config();
+    let Some(mut session) = cfg.session.clone() else {
+        return Ok(None);
+    };
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(6))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let url = format!("{API_BASE_URL}/launcher/profile/{}", session.uuid);
+    let Ok(resp) = client.get(url).send().await else {
+        return Ok(Some(session));
+    };
+    if !resp.status().is_success() {
+        return Ok(Some(session));
+    }
+    let Ok(profile) = resp.json::<PublicLauncherProfile>().await else {
+        return Ok(Some(session));
+    };
+
+    let changed = session.username != profile.username
+        || session.skin_url != profile.skin_url
+        || session.skin_model != profile.skin_model
+        || session.cape_url != profile.cape_url;
+
+    if changed {
+        session.username = profile.username;
+        session.skin_url = profile.skin_url;
+        session.skin_model = profile.skin_model;
+        session.cape_url = profile.cape_url;
+        cfg.session = Some(session.clone());
+        let _ = save_config(&cfg);
+    }
+
+    Ok(Some(session))
 }
 
 #[tauri::command]
@@ -506,6 +555,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_saved_session,
+            refresh_session_profile,
             logout_session,
             get_ram_mb,
             save_ram_mb,

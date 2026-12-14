@@ -383,8 +383,30 @@ export default function App() {
 
   useEffect(() => {
     invoke<LauncherSession | null>("get_saved_session")
-      .then((saved) => setSession(saved))
+      .then((saved) => {
+        setSession(saved);
+        if (saved) {
+          invoke<LauncherSession | null>("refresh_session_profile")
+            .then((fresh) => {
+              if (fresh) setSession(fresh);
+            })
+            .catch(() => {});
+        }
+      })
       .catch(() => {});
+
+    let lastProfileRefresh = Date.now();
+    const onWindowFocus = () => {
+      const now = Date.now();
+      if (now - lastProfileRefresh < 15_000) return;
+      lastProfileRefresh = now;
+      invoke<LauncherSession | null>("refresh_session_profile")
+        .then((fresh) => {
+          if (fresh) setSession(fresh);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("focus", onWindowFocus);
 
     invoke<LauncherSettings>("get_settings")
       .then((cfg) => setSettings(cfg))
@@ -425,6 +447,7 @@ export default function App() {
     });
 
     return () => {
+      window.removeEventListener("focus", onWindowFocus);
       window.clearInterval(statusPollId);
       window.clearInterval(releasesPollId);
       void unlistenProgress.then((u) => u());
@@ -933,7 +956,10 @@ export default function App() {
                             >
                               <SkinHead
                                 username={p.username}
-                                skinUrl={`https://mc.kenuki.dev/api/skins/${p.uuid.replace(/-/g, "")}`}
+                                skinUrl={
+                                  p.skinUrl ??
+                                  `https://mc.kenuki.dev/api/skins/${p.uuid.replace(/-/g, "")}`
+                                }
                                 size={20}
                               />
                               <span className="truncate">{p.username}</span>
@@ -950,7 +976,10 @@ export default function App() {
                             >
                               <SkinHead
                                 username={p.username}
-                                skinUrl={`https://mc.kenuki.dev/api/skins/${p.uuid.replace(/-/g, "")}`}
+                                skinUrl={
+                                  p.skinUrl ??
+                                  `https://mc.kenuki.dev/api/skins/${p.uuid.replace(/-/g, "")}`
+                                }
                                 size={26}
                               />
                             </div>

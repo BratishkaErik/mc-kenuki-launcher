@@ -51,6 +51,7 @@ export interface OnlinePlayer {
   username: string;
   ping?: number;
   dimension?: string;
+  skinUrl?: string | null;
 }
 
 export interface ServerStatus {
