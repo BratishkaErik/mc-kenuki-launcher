@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
+import { check } from "@tauri-apps/plugin-updater";
 import { API_URL } from "../../config";
 import { LauncherUpdateInfo, NewsItem, ServerStatus } from "../../types";
 
@@ -32,33 +33,6 @@ function writeCachedFeed(patch: Partial<CachedFeed>): void {
   } catch {
     // Ignore storage quota errors
   }
-}
-
-function parseCalVer(ver: string): number[] {
-  return ver
-    .replace(/^v/i, "")
-    .split(".")
-    .map((p) => parseInt(p, 10) || 0);
-}
-
-function isNewerVersion(remote: string, current: string): boolean {
-  const a = parseCalVer(remote);
-  const b = parseCalVer(current);
-  const len = Math.max(a.length, b.length);
-  for (let i = 0; i < len; i++) {
-    const va = a[i] ?? 0;
-    const vb = b[i] ?? 0;
-    if (va > vb) return true;
-    if (va < vb) return false;
-  }
-  return false;
-}
-
-function detectPlatform(): "windows" | "macos" | "linux" {
-  const ua = typeof navigator !== "undefined" ? navigator.userAgent.toLowerCase() : "";
-  if (ua.includes("win")) return "windows";
-  if (ua.includes("mac")) return "macos";
-  return "linux";
 }
 
 export function useServerFeed() {
@@ -160,22 +134,15 @@ export function useServerFeed() {
         }
 
         if (!import.meta.env.DEV) {
-          const currentVer = await getVersion().catch(() => "2026.12.0");
-          const osName = detectPlatform();
-          for (const r of rawList as Record<string, unknown>[]) {
-            const ver = String(r.version ?? r.tag ?? "").trim();
-            const plat = String(r.platform ?? "").toLowerCase();
-            const url = typeof r.url === "string" ? r.url : "";
-            const filename = String(r.filename ?? `KenukiMC-Launcher-${ver}.exe`);
-            if (ver && url && (!plat || plat === osName) && isNewerVersion(ver, currentVer)) {
-              setAvailableUpdate({
-                version: ver,
-                filename,
-                url,
-                sha256: typeof r.sha256 === "string" ? r.sha256 : null,
-              });
-              return true;
-            }
+          const upd = await check().catch(() => null);
+          if (upd) {
+            setAvailableUpdate({
+              version: upd.version,
+              filename: `KenukiMC-Launcher-${upd.version}`,
+              url: "",
+              sha256: null,
+            });
+            return true;
           }
         }
       }

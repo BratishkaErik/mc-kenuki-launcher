@@ -84,5 +84,7 @@
   "etaSec": "~{{s}}s",
   "etaMin": "~{{m}}m",
   "etaMinSec": "~{{m}}m {{s}}s",
-  "copyPlayerId": "Copy player ID"
+  "copyPlayerId": "Copy player ID",
+  "updatingTitle": "Updating launcher to {{ver}}…",
+  "updatingRestarting": "Restarting…"
 }

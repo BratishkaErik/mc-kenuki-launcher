@@ -79,7 +79,8 @@ export default function App() {
     gameCrashedLabel: t.gameCrashed,
     onLaunched: markLaunchedAt,
   });
-  const { updateProgress, updateError, installUpdate } = useLauncherUpdate();
+  const { updateProgress, updateBytes, updateVersion, updateError, installUpdate } =
+    useLauncherUpdate();
 
   const handleCloseSettings = useCallback(() => setShowSettings(false), []);
   const {
@@ -306,6 +307,60 @@ export default function App() {
               </motion.div>
             </motion.div>
           )}
+          {/* In-App Self-Update Scene (breathing cube + live progress bar) */}
+          <AnimatePresence>
+            {updateProgress !== null && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 px-8 text-center backdrop-blur-xl"
+                style={{ background: "var(--win-popover)" }}
+              >
+                <motion.div
+                  animate={{ scale: [1, 1.05, 1] }}
+                  transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+                  className="grid h-[76px] w-[76px] place-items-center rounded-[20px] p-2.5"
+                  style={{
+                    background:
+                      "linear-gradient(135deg, rgba(var(--accent-rgb), 0.18), rgba(var(--accent2-rgb), 0.12))",
+                    border: "1.5px solid rgba(var(--accent-rgb), 0.45)",
+                    boxShadow: "0 18px 42px -10px rgba(var(--accent-rgb), 0.5)",
+                  }}
+                >
+                  <img
+                    src="/icon.png"
+                    alt="KenukiMC"
+                    className="h-full w-full rounded-xl object-contain"
+                  />
+                </motion.div>
+
+                <div className="flex flex-col gap-1">
+                  <h2 className="text-[18px] font-bold tracking-tight text-[var(--text-primary)]">
+                    {t.updatingTitle(updateVersion ?? "")}
+                  </h2>
+                  <p className="tabular-nums text-[12.5px] font-medium text-[var(--text-secondary)]">
+                    {updateProgress >= 100
+                      ? t.updatingRestarting
+                      : updateBytes && updateBytes.total > 0
+                        ? `${(updateBytes.done / (1024 * 1024)).toFixed(1)} / ${(updateBytes.total / (1024 * 1024)).toFixed(1)} МБ   ${updateProgress}%`
+                        : `${updateProgress}%`}
+                  </p>
+                </div>
+
+                <div className="h-2 w-full max-w-[300px] overflow-hidden rounded-full bg-[var(--pill-bg)]">
+                  <div
+                    className="h-full rounded-full transition-[width] duration-150 ease-out"
+                    style={{
+                      width: `${updateProgress}%`,
+                      background: "linear-gradient(90deg, var(--accent), var(--accent-2))",
+                    }}
+                  />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </MotionConfig>

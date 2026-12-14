@@ -29,6 +29,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": ["nsis", "appimage", "dmg"],
     "publisher": "KenukiMC",
     "copyright": "© 2026 KenukiMC",
@@ -52,5 +53,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY4MjdDQTkyOUYyNjJDODAKUldTQUxDYWZrc29uYUo2VXJMOEswUFZtREhjeGMxd3BZWHUxVWhTK1oxWFQrSzlBdHdwdm4zQTIK",
+      "endpoints": [
+        "https://mc.kenuki.dev/api/launcher/updater/latest.json"
+      ],
+      "windows": {
+        "installMode": "quiet"
+      }
+    }
   }
 }

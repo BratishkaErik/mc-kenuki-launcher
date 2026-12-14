@@ -7,17 +7,13 @@ mod models;
 mod sync;
 
 use models::{
-    clear_taskbar_progress, data_dir, emit_progress, game_dir, load_config, make_tasks,
-    save_config, set_taskbar_error, LauncherSession, LauncherSettingsDto, ProgressEvent,
-    API_BASE_URL,
+    clear_taskbar_progress, emit_progress, game_dir, load_config, make_tasks, save_config,
+    set_taskbar_error, LauncherSession, LauncherSettingsDto, ProgressEvent, API_BASE_URL,
 };
-use sha2::{Digest, Sha256};
-use std::fs;
-use std::process::Command;
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
 rust_i18n::i18n!("locales", fallback = "en");
@@ -372,92 +368,6 @@ async fn sync_and_launch(
     Ok(())
 }
 
-#[tauri::command]
-async fn download_and_run_update(
-    app: AppHandle,
-    url: String,
-    sha256: Option<String>,
-    filename: String,
-) -> Result<(), String> {
-    let updates_dir = data_dir()?.join("updates");
-    fs::create_dir_all(&updates_dir).map_err(|e| e.to_string())?;
-    let safe_name = std::path::Path::new(&filename)
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("KenukiMC-Launcher-update.exe");
-    let target = updates_dir.join(safe_name);
-
-    let mut resp = reqwest::Client::new()
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| format!("Update download failed: {e}"))?
-        .error_for_status()
-        .map_err(|e| format!("Update server error: {e}"))?;
-
-    let total = resp.content_length().unwrap_or(0);
-    let mut buf = Vec::with_capacity(total as usize);
-    let mut last_pct: u8 = 0;
-
-    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
-        buf.extend_from_slice(&chunk);
-        if total > 0 {
-            let pct = ((buf.len() as u64 * 100) / total).min(99) as u8;
-            if pct != last_pct {
-                last_pct = pct;
-                let _ = app.emit("launcher-update-progress", pct);
-            }
-        }
-    }
-
-    if let Some(expected) = sha256.filter(|s| !s.trim().is_empty()) {
-        let actual = hex::encode(Sha256::digest(&buf));
-        if !actual.eq_ignore_ascii_case(expected.trim()) {
-            return Err("Update checksum mismatch".to_string());
-        }
-    }
-
-    fs::write(&target, &buf).map_err(|e| e.to_string())?;
-    let _ = app.emit("launcher-update-progress", 100u8);
-
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-        let current_exe = std::env::current_exe()
-            .map_err(|e| format!("Failed to locate launcher executable: {e}"))?;
-        let installer_str = target.to_string_lossy();
-        let exe_str = current_exe.to_string_lossy();
-        // Write a temporary .cmd script so Rust's Command argv quote-escaping
-        // never corrupts cmd.exe's `start ""` syntax (which caused `Cannot find '\\'`).
-        let bat_path = updates_dir.join("apply_update.cmd");
-        let bat_content = format!(
-            "@echo off\r\nping -n 3 127.0.0.1 >nul\r\n\"{installer_str}\" /S\r\nstart \"\" \"{exe_str}\"\r\ndel \"%~f0\"\r\n"
-        );
-        fs::write(&bat_path, bat_content)
-            .map_err(|e| format!("Failed to prepare updater script: {e}"))?;
-        Command::new("cmd")
-            .args(["/C", bat_path.to_string_lossy().as_ref()])
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn()
-            .map_err(|e| format!("Failed to start updater: {e}"))?;
-        let app_cl = app.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(250));
-            app_cl.exit(0);
-        });
-    }
-
-    #[cfg(not(windows))]
-    {
-        app.opener()
-            .open_path(target.to_string_lossy().as_ref(), None::<&str>)
-            .map_err(|e| e.to_string())?;
-    }
-
-    Ok(())
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -469,6 +379,8 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let init_cfg = load_config();
             rust_i18n::set_locale(resolve_rust_locale(&init_cfg.language));
@@ -542,8 +454,7 @@ pub fn run() {
             open_game_dir,
             open_logs_dir,
             verify_game_files,
-            sync_and_launch,
-            download_and_run_update
+            sync_and_launch
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

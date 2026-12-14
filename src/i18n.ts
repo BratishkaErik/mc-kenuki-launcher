@@ -108,6 +108,8 @@ export function useLauncherCopy(lang: LangCode) {
       copy: tr("copy"),
       copied: tr("copied"),
       copyPlayerId: tr("copyPlayerId"),
+      updatingTitle: (ver: string) => tr("updatingTitle", { ver }),
+      updatingRestarting: tr("updatingRestarting"),
       versionLabel: tr("versionLabel"),
       errTitleIntegrity: tr("errTitleIntegrity"),
       errTitleGeneric: tr("errTitleGeneric"),

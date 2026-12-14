@@ -146,6 +146,8 @@ jobs:
         shell: bash
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then
             export RUSTFLAGS="-C linker=clang -C link-arg=-fuse-ld=mold"
@@ -158,7 +160,7 @@ jobs:
           mkdir -p dist-artifacts
           find src-tauri/target -maxdepth 7 -type f \
             -path "*/release/bundle/*" \
-            \( -name "*.AppImage" -o -name "*-setup.exe" -o -name "*.dmg" \) \
+            \( -name "*.AppImage" -o -name "*.AppImage.sig" -o -name "*-setup.exe" -o -name "*-setup.exe.sig" -o -name "*.dmg" -o -name "*.app.tar.gz" -o -name "*.app.tar.gz.sig" \) \
             ! -name "linuxdeploy*" \
             ! -path "*/*.AppDir/*" \
             -exec cp {} dist-artifacts/ \;
@@ -183,7 +185,7 @@ jobs:
           path: all-artifacts
           merge-multiple: true
 
-      - name: Normalize filenames and generate SHA256SUMS.txt
+      - name: Normalize filenames, generate SHA256SUMS.txt and latest.json
         shell: bash
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
@@ -193,11 +195,29 @@ jobs:
           for f in all-artifacts/*; do
             base="$(basename "$f")"
             case "$base" in
+              *-setup.exe.sig)
+                out="KenukiMC-Launcher-${VER}-windows-x64-setup.exe.sig"
+                ;;
               *-setup.exe)
                 out="KenukiMC-Launcher-${VER}-windows-x64-setup.exe"
                 ;;
+              *.AppImage.sig)
+                out="KenukiMC-Launcher-${VER}-linux-x64.AppImage.sig"
+                ;;
               *.AppImage)
                 out="KenukiMC-Launcher-${VER}-linux-x64.AppImage"
+                ;;
+              *aarch64*.app.tar.gz.sig|*arm64*.app.tar.gz.sig)
+                out="KenukiMC-Launcher-${VER}-macos-arm64.app.tar.gz.sig"
+                ;;
+              *aarch64*.app.tar.gz|*arm64*.app.tar.gz)
+                out="KenukiMC-Launcher-${VER}-macos-arm64.app.tar.gz"
+                ;;
+              *.app.tar.gz.sig)
+                out="KenukiMC-Launcher-${VER}-macos-x64.app.tar.gz.sig"
+                ;;
+              *.app.tar.gz)
+                out="KenukiMC-Launcher-${VER}-macos-x64.app.tar.gz"
                 ;;
               *aarch64*.dmg|*arm64*.dmg)
                 out="KenukiMC-Launcher-${VER}-macos-arm64.dmg"
@@ -212,6 +232,42 @@ jobs:
             cp "$f" "release-assets/$out"
           done
           (cd release-assets && sha256sum * > SHA256SUMS.txt)
+          node - <<'EOF'
+          const fs = require("fs");
+          const ver = process.env.TAG.replace(/^v/, "");
+          const baseUrl = `https://github.com/BratishkaErik/mc-kenuki-launcher/releases/download/${process.env.TAG}`;
+          const candidates = [
+            ["windows-x86_64", `KenukiMC-Launcher-${ver}-windows-x64-setup.exe`],
+            ["linux-x86_64", `KenukiMC-Launcher-${ver}-linux-x64.AppImage`],
+            ["darwin-aarch64", `KenukiMC-Launcher-${ver}-macos-arm64.app.tar.gz`],
+            ["darwin-x86_64", `KenukiMC-Launcher-${ver}-macos-x64.app.tar.gz`],
+          ];
+          const platforms = {};
+          for (const [target, file] of candidates) {
+            const sigPath = `release-assets/${file}.sig`;
+            if (fs.existsSync(`release-assets/${file}`) && fs.existsSync(sigPath)) {
+              platforms[target] = {
+                signature: fs.readFileSync(sigPath, "utf8").trim(),
+                url: `${baseUrl}/${file}`,
+              };
+            }
+          }
+          if (Object.keys(platforms).length > 0) {
+            fs.writeFileSync(
+              "release-assets/latest.json",
+              JSON.stringify(
+                {
+                  version: ver,
+                  notes: `KenukiMC Launcher ${process.env.TAG}`,
+                  pub_date: new Date().toISOString(),
+                  platforms,
+                },
+                null,
+                2
+              )
+            );
+          }
+          EOF
           ls -la release-assets
           cat release-assets/SHA256SUMS.txt
 
