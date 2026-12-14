@@ -30,7 +30,7 @@
   "bundle": {
     "active": true,
     "createUpdaterArtifacts": true,
-    "targets": ["nsis", "appimage", "dmg"],
+    "targets": ["nsis", "appimage", "dmg", "app"],
     "publisher": "KenukiMC",
     "copyright": "© 2026 KenukiMC",
     "category": "Game",
