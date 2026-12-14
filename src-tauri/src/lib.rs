@@ -223,6 +223,7 @@ async fn verify_game_files(app: AppHandle) -> Result<(), String> {
                     detail: "Ожидание".to_string(),
                 },
             ]),
+            ..Default::default()
         },
     );
 
@@ -276,6 +277,7 @@ async fn verify_game_files(app: AppHandle) -> Result<(), String> {
                             detail: "Готово".to_string(),
                         },
                     ]),
+                    ..Default::default()
                 },
             );
             clear_taskbar_progress(&app);

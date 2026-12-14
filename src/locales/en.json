@@ -76,5 +76,9 @@
   "updateDownloading": "Downloading update… {{pct}}%",
   "checkUpdates": "Check for updates",
   "checkingUpdates": "Checking…",
-  "upToDate": "Up to date"
+  "upToDate": "Up to date",
+  "downloadDetailsTitle": "Download details",
+  "networkSpeedLabel": "Network speed",
+  "diskVerifyLabel": "SHA-256 verification",
+  "activeThreadsLabel": "Active transfers"
 }

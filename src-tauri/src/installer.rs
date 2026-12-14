@@ -50,6 +50,7 @@ fn emit_game_progress(
                     detail: "Ожидание".to_string(),
                 },
             ]),
+            ..Default::default()
         },
     );
 }
@@ -426,6 +427,7 @@ async fn ensure_assets(app: &AppHandle, root: &Path, asset_index_id: &str) -> Re
                     detail: "Ожидание".to_string(),
                 },
             ]),
+            ..Default::default()
         },
     );
 
@@ -496,6 +498,7 @@ async fn ensure_assets(app: &AppHandle, root: &Path, asset_index_id: &str) -> Re
                                 detail: "Ожидание".to_string(),
                             },
                         ]),
+                        ..Default::default()
                     },
                 );
             }

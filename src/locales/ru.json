@@ -78,5 +78,9 @@
   "updateDownloading": "Загрузка обновления… {{pct}}%",
   "checkUpdates": "Проверить обновления",
   "checkingUpdates": "Проверка…",
-  "upToDate": "Установлена последняя версия"
+  "upToDate": "Установлена последняя версия",
+  "downloadDetailsTitle": "Детали загрузки",
+  "networkSpeedLabel": "Скорость сети",
+  "diskVerifyLabel": "Проверка SHA-256",
+  "activeThreadsLabel": "Активные потоки"
 }

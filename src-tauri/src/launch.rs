@@ -207,6 +207,7 @@ pub fn launch_game(
                     detail: "Старт".to_string(),
                 },
             ]),
+            ..Default::default()
         },
     );
 

@@ -613,16 +613,23 @@ export default function App() {
     import.meta.env.DEV && devScenario === "downloading"
       ? {
           stage: "sync",
-          message: "Загрузка игры и модов",
+          message: "Загрузка сборки (24 из 40)",
           percent: 64,
           bytesDone: 142 * 1024 * 1024,
-          bytesTotal: 380 * 1024 * 1024,
+          bytesTotal: 228.9 * 1024 * 1024,
           speedBps: 18.4 * 1024 * 1024,
+          filesDone: 24,
+          filesTotal: 40,
           tasks: [
             { id: "java", status: "done", detail: "Готово" },
-            { id: "game", status: "active", detail: "78%" },
-            { id: "mods", status: "active", detail: "24 из 40" },
+            { id: "game", status: "done", detail: "Готово" },
+            { id: "mods", status: "active", detail: "64%" },
             { id: "launch", status: "pending", detail: "Ожидание" },
+          ],
+          activeWorkers: [
+            { name: "mods/legacyconnector-0.5.8.jar", bytesDone: 41.2 * 1024 * 1024, bytesTotal: 60.1 * 1024 * 1024 },
+            { name: "mods/create-1.21.1-6.0.2.jar", bytesDone: 12.1 * 1024 * 1024, bytesTotal: 18.4 * 1024 * 1024 },
+            { name: "mods/sodium-neoforge-0.6.5.jar", bytesDone: 5.8 * 1024 * 1024, bytesTotal: 8.6 * 1024 * 1024 },
           ],
         }
       : progress;

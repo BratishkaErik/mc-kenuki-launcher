@@ -25,6 +25,12 @@ export interface SubTaskProgress {
   detail: string;
 }
 
+export interface ActiveWorkerProgress {
+  name: string;
+  bytesDone: number;
+  bytesTotal: number;
+}
+
 export interface ProgressEvent {
   stage: string;
   message: string;
@@ -32,7 +38,10 @@ export interface ProgressEvent {
   bytesDone?: number | null;
   bytesTotal?: number | null;
   speedBps?: number | null;
+  filesDone?: number | null;
+  filesTotal?: number | null;
   tasks?: SubTaskProgress[] | null;
+  activeWorkers?: ActiveWorkerProgress[] | null;
 }
 
 export interface OnlinePlayer {

@@ -1,9 +1,9 @@
 use crate::models::{
-    emit_progress, game_dir, load_cached_manifest, save_cached_manifest, LauncherManifest,
-    ProgressEvent, SubTaskProgress, API_BASE_URL,
+    emit_progress, game_dir, load_cached_manifest, save_cached_manifest, ActiveWorkerProgress,
+    LauncherManifest, ProgressEvent, SubTaskProgress, API_BASE_URL,
 };
 use sha2::{Digest, Sha256};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -21,10 +21,30 @@ struct SyncProgressCtx {
     total_files: usize,
     started: Instant,
     last_emit: Mutex<Instant>,
+    workers: Mutex<HashMap<String, ActiveWorkerProgress>>,
 }
 
 impl SyncProgressCtx {
-    fn emit(&self, current_file: &str, force: bool) {
+    fn update_worker(&self, key: &str, bytes_done: u64, bytes_total: u64) {
+        if let Ok(mut guard) = self.workers.lock() {
+            guard.insert(
+                key.to_string(),
+                ActiveWorkerProgress {
+                    name: key.to_string(),
+                    bytes_done,
+                    bytes_total,
+                },
+            );
+        }
+    }
+
+    fn finish_worker(&self, key: &str) {
+        if let Ok(mut guard) = self.workers.lock() {
+            guard.remove(key);
+        }
+    }
+
+    fn emit(&self, force: bool) {
         if !force {
             if let Ok(mut guard) = self.last_emit.lock() {
                 if guard.elapsed().as_millis() < 150 {
@@ -42,16 +62,34 @@ impl SyncProgressCtx {
         } else {
             50 + (((done_f.min(self.total_files) * 42) / self.total_files.max(1)) as u8)
         };
-        let label = current_file.rsplit('/').next().unwrap_or(current_file);
+        let active_workers: Vec<ActiveWorkerProgress> = self
+            .workers
+            .lock()
+            .map(|guard| {
+                let mut list: Vec<_> = guard.values().cloned().collect();
+                list.sort_by(|a, b| b.bytes_total.cmp(&a.bytes_total).then_with(|| a.name.cmp(&b.name)));
+                list.truncate(4);
+                list
+            })
+            .unwrap_or_default();
+
+        let msg = if active_workers.is_empty() {
+            format!("Проверка файлов ({done_f} из {})", self.total_files)
+        } else {
+            format!("Загрузка сборки ({done_f} из {})", self.total_files)
+        };
+
         emit_progress(
             &self.app,
             ProgressEvent {
                 stage: "sync".to_string(),
-                message: format!("Загрузка {label}…"),
+                message: msg,
                 percent: pct.min(92),
                 bytes_done: Some(done_b.min(self.total_bytes.max(done_b))),
                 bytes_total: Some(self.total_bytes.max(done_b)),
                 speed_bps: Some(speed),
+                files_done: Some(done_f as u64),
+                files_total: Some(self.total_files as u64),
                 tasks: Some(build_tasks(
                     "Готово",
                     "Готово",
@@ -59,6 +97,7 @@ impl SyncProgressCtx {
                     "Ожидание",
                     "active",
                 )),
+                active_workers: Some(active_workers),
             },
         );
     }
@@ -136,6 +175,7 @@ pub async fn sync_files(
                 bytes_total: None,
                 speed_bps: None,
                 tasks: Some(build_tasks("Готово", "Готово", "Локально", "Ожидание", "done")),
+                ..Default::default()
             },
         );
         return Ok(injector_path);
@@ -165,6 +205,10 @@ pub async fn sync_files(
                 "Ожидание",
                 "active",
             )),
+            files_done: Some(0),
+            files_total: Some(total_files as u64),
+            active_workers: Some(Vec::new()),
+            ..Default::default()
         },
     );
 
@@ -175,6 +219,7 @@ pub async fn sync_files(
         &manifest.authlib_injector_sha256,
         None,
         "authlib-injector.jar",
+        0,
     )
     .await?;
 
@@ -204,6 +249,7 @@ pub async fn sync_files(
         total_files,
         started: Instant::now(),
         last_emit: Mutex::new(Instant::now() - Duration::from_secs(1)),
+        workers: Mutex::new(HashMap::new()),
     });
     let sem = Arc::new(Semaphore::new(4));
     let mut join_set = JoinSet::new();
@@ -224,13 +270,13 @@ pub async fn sync_files(
         join_set.spawn(async move {
             let _permit = sem_cl.acquire().await.map_err(|e| e.to_string())?;
             let downloaded =
-                ensure_file_sha256(&client_cl, &target, &url, &sha256, Some(&ctx_cl), &rel)
+                ensure_file_sha256(&client_cl, &target, &url, &sha256, Some(&ctx_cl), &rel, size)
                     .await?;
             if !downloaded {
                 ctx_cl.bytes_done.fetch_add(size, Ordering::Relaxed);
             }
             ctx_cl.files_done.fetch_add(1, Ordering::Relaxed);
-            ctx_cl.emit(&rel, true);
+            ctx_cl.emit(true);
             Ok::<(), String>(())
         });
     }
@@ -252,6 +298,10 @@ pub async fn sync_files(
             bytes_total: Some(total_bytes),
             speed_bps: None,
             tasks: Some(build_tasks("Готово", "Готово", "Готово", "Подготовка", "done")),
+            files_done: Some(total_files as u64),
+            files_total: Some(total_files as u64),
+            active_workers: Some(Vec::new()),
+            ..Default::default()
         },
     );
 
@@ -296,6 +346,7 @@ async fn ensure_file_sha256(
     expected_sha256: &str,
     ctx: Option<&SyncProgressCtx>,
     label: &str,
+    expected_size: u64,
 ) -> Result<bool, String> {
     if target.exists() {
         if let Ok(bytes) = fs::read(target) {
@@ -320,6 +371,12 @@ async fn ensure_file_sha256(
         .error_for_status()
         .map_err(|e| format!("HTTP error ({url}): {e}"))?;
 
+    let total_file_bytes = resp.content_length().unwrap_or(expected_size);
+    if let Some(progress) = ctx {
+        progress.update_worker(label, 0, total_file_bytes);
+        progress.emit(false);
+    }
+
     let capacity = resp.content_length().unwrap_or(65_536).min(32 * 1024 * 1024) as usize;
     let mut bytes = Vec::with_capacity(capacity);
     while let Some(chunk) = resp
@@ -330,8 +387,12 @@ async fn ensure_file_sha256(
         bytes.extend_from_slice(&chunk);
         if let Some(progress) = ctx {
             progress.bytes_done.fetch_add(chunk.len() as u64, Ordering::Relaxed);
-            progress.emit(label, false);
+            progress.update_worker(label, bytes.len() as u64, total_file_bytes);
+            progress.emit(false);
         }
+    }
+    if let Some(progress) = ctx {
+        progress.finish_worker(label);
     }
 
     let actual = hex::encode(Sha256::digest(&bytes));

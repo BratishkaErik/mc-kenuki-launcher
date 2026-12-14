@@ -122,6 +122,10 @@ export function useLauncherCopy(lang: LangCode) {
       checkUpdates: tr("checkUpdates"),
       checkingUpdates: tr("checkingUpdates"),
       upToDate: tr("upToDate"),
+      downloadDetailsTitle: tr("downloadDetailsTitle"),
+      networkSpeedLabel: tr("networkSpeedLabel"),
+      diskVerifyLabel: tr("diskVerifyLabel"),
+      activeThreadsLabel: tr("activeThreadsLabel"),
     };
   }, [instance, lang, t]);
 }

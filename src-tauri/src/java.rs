@@ -42,6 +42,7 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
                         detail: "Ожидание".to_string(),
                     },
                 ]),
+                ..Default::default()
             },
         );
         return Ok(existing);
@@ -78,6 +79,7 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
                     detail: "Ожидание".to_string(),
                 },
             ]),
+            ..Default::default()
         },
     );
 
@@ -153,6 +155,7 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
                             detail: "Ожидание".to_string(),
                         },
                     ]),
+                    ..Default::default()
                 },
             );
         }
@@ -189,6 +192,7 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
                     detail: "Ожидание".to_string(),
                 },
             ]),
+            ..Default::default()
         },
     );
 
@@ -247,6 +251,7 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
                     detail: "Ожидание".to_string(),
                 },
             ]),
+            ..Default::default()
         },
     );
 

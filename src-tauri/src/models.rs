@@ -114,7 +114,15 @@ pub struct SubTaskProgress {
     pub detail: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveWorkerProgress {
+    pub name: String,
+    pub bytes_done: u64,
+    pub bytes_total: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProgressEvent {
     pub stage: String,
@@ -123,7 +131,10 @@ pub struct ProgressEvent {
     pub bytes_done: Option<u64>,
     pub bytes_total: Option<u64>,
     pub speed_bps: Option<u64>,
+    pub files_done: Option<u64>,
+    pub files_total: Option<u64>,
     pub tasks: Option<Vec<SubTaskProgress>>,
+    pub active_workers: Option<Vec<ActiveWorkerProgress>>,
 }
 
 impl ProgressEvent {
@@ -132,10 +143,7 @@ impl ProgressEvent {
             stage: stage.to_string(),
             message: message.into(),
             percent,
-            bytes_done: None,
-            bytes_total: None,
-            speed_bps: None,
-            tasks: None,
+            ..Default::default()
         }
     }
 }
