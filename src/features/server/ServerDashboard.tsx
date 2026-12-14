@@ -63,14 +63,6 @@ export function ServerDashboard({
             className={`glass-card flex flex-col gap-3 rounded-2xl p-4 transition-opacity duration-200 ${
               status && !status.online ? "opacity-85" : ""
             }`}
-            style={
-              status?.online
-                ? {
-                    backgroundImage:
-                      "radial-gradient(circle at 94% 12%, rgba(16, 185, 129, 0.11), transparent 52%)",
-                  }
-                : undefined
-            }
           >
             <div>
               <div className="text-[20px] font-bold leading-7 tracking-tight text-[var(--text-primary)]">
@@ -98,10 +90,18 @@ export function ServerDashboard({
                     style={{ color: "var(--status-ok-text)" }}
                   >
                     <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: "var(--status-ok-text)" }}
+                      className="relative flex h-2 w-2 items-center justify-center"
                       aria-hidden="true"
-                    />
+                    >
+                      <span
+                        className="status-halo-pulse absolute inset-[-3px] rounded-full"
+                        style={{ backgroundColor: "var(--status-ok-text)" }}
+                      />
+                      <span
+                        className="relative h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: "var(--status-ok-text)" }}
+                      />
+                    </span>
                     <span>{labels.serverOnlineStatus}</span>
                   </div>
                   <div className="flex items-center gap-4 text-[13px] leading-5 font-medium text-[var(--text-secondary)]">

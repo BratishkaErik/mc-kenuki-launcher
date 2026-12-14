@@ -248,3 +248,26 @@ svg {
 .kenuki-range::-webkit-slider-thumb:hover {
   transform: scale(1.12);
 }
+
+@keyframes status-halo-pulse {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.1;
+    transform: scale(1.35);
+  }
+}
+
+.status-halo-pulse {
+  opacity: 0.24;
+  animation: status-halo-pulse 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-halo-pulse {
+    animation: none;
+  }
+}
