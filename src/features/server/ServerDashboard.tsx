@@ -76,7 +76,7 @@ export function ServerDashboard({
               </div>
               <div className="mt-1 flex items-center text-[13px] text-[var(--text-secondary)]">
                 {status?.online ? (
-                  <span>
+                  <span className="ot-id">
                     Minecraft {status.minecraftVersion}{" "}
                     <span className="text-[var(--text-muted)]">/ NeoForge</span>
                   </span>

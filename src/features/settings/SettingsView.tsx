@@ -512,7 +512,7 @@ export function SettingsView({
           {session && (
             <div className="flex items-center gap-2">
               <span className="shrink-0 whitespace-nowrap">{labels.playerIdLabel}:</span>
-              <span className="select-text truncate tabular-nums font-medium text-[var(--text-secondary)]">
+              <span className="ot-id select-text truncate font-medium text-[var(--text-secondary)]">
                 {session.dashedUuid}
               </span>
               <button
@@ -549,7 +549,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={onOpenDevSimulator}
-                  className="whitespace-nowrap rounded-md px-2 py-0.5 text-[12px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--pill-hover)]"
+                  className="ot-badge whitespace-nowrap rounded-md px-2 py-0.5 text-[12px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--pill-hover)]"
                 >
                   Dev Simulator (Ctrl+Shift+D)
                 </button>
@@ -589,7 +589,7 @@ export function SettingsView({
                   </span>
                 </button>
               )}
-              <span className="whitespace-nowrap text-[12px] text-[var(--text-muted)]">
+              <span className="ot-id whitespace-nowrap text-[12px] text-[var(--text-muted)]">
                 {labels.versionLabel} {appVersion}
                 {import.meta.env.DEV ? " (dev)" : ""}
               </span>
