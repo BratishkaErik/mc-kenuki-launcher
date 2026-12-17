@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
-import {
-  ThemeBroadcastMeta,
-  runThemeModeTransition,
-  runThemeRevealTransition,
-  toLocalOrigin,
-} from "../../components/ui";
+import { ThemeBroadcastMeta, runPassiveThemeTransition } from "../../components/ui";
 import { LauncherSettings } from "../../types";
 import { resolveLanguage } from "../../i18n";
 
@@ -88,12 +83,7 @@ export function useSettings() {
       if (!incoming) return;
       const meta = e.data.transition;
       if (meta) {
-        const local = toLocalOrigin(meta.screenX, meta.screenY);
-        if (meta.kind === "theme") {
-          runThemeModeTransition(local, () => setSettings(incoming));
-        } else {
-          runThemeRevealTransition(local, () => setSettings(incoming));
-        }
+        runPassiveThemeTransition(() => setSettings(incoming));
       } else {
         setSettings(incoming);
       }

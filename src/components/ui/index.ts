@@ -24,6 +24,7 @@ export { Text } from "./Text";
 export type { TextProps, TextVariant, TextWrap } from "./Text";
 export { useMultiClick } from "./useMultiClick";
 export {
+  runPassiveThemeTransition,
   runScreenTransition,
   runThemeModeTransition,
   runThemeRevealTransition,

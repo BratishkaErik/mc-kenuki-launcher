@@ -137,7 +137,7 @@ export function runThemeRevealTransition(
 }
 
 /**
- * Runs a feathered radial wave transition from the clicked button for Light <-> Dark theme switches.
+ * Runs a feathered SVG-blur wave transition from the clicked button for Light <-> Dark theme switches.
  */
 export function runThemeModeTransition(
   origin: { x: number; y: number } | undefined,
@@ -156,9 +156,8 @@ export function runThemeModeTransition(
     Math.max(Math.abs(x), Math.abs(window.innerWidth - x)),
     Math.max(Math.abs(y), Math.abs(window.innerHeight - y)),
   );
+  const endSize = Math.ceil(endRadius * 4.2);
 
-  root.style.setProperty("--theme-wave-x", `${x}px`);
-  root.style.setProperty("--theme-wave-y", `${y}px`);
   root.setAttribute("data-theme-transition", "wave");
 
   const transition = doc.startViewTransition(() => {
@@ -169,8 +168,11 @@ export function runThemeModeTransition(
     .then(() => {
       doc.documentElement.animate(
         [
-          { "--theme-wave-r": "-180px" } as Keyframe,
-          { "--theme-wave-r": `${Math.ceil(endRadius)}px` } as Keyframe,
+          { maskSize: "0px 0px", maskPosition: `${x}px ${y}px` },
+          {
+            maskSize: `${endSize}px ${endSize}px`,
+            maskPosition: `${x - endSize / 2}px ${y - endSize / 2}px`,
+          },
         ],
         {
           duration: 720,
@@ -184,7 +186,26 @@ export function runThemeModeTransition(
 
   transition.finished.finally(() => {
     root.removeAttribute("data-theme-transition");
-    root.style.removeProperty("--theme-wave-x");
-    root.style.removeProperty("--theme-wave-y");
+  });
+}
+
+/**
+ * Runs a calm, harmonious crossfade in passive/background windows when another window changes theme.
+ */
+export function runPassiveThemeTransition(update: () => void): void {
+  const doc = typeof document !== "undefined" ? (document as ViewTransitionDoc) : undefined;
+  if (!doc?.startViewTransition || prefersReducedMotion()) {
+    update();
+    return;
+  }
+
+  const root = doc.documentElement;
+  root.setAttribute("data-theme-transition", "crossfade");
+  const transition = doc.startViewTransition(() => {
+    flushSync(update);
+  });
+
+  transition.finished.finally(() => {
+    root.removeAttribute("data-theme-transition");
   });
 }
