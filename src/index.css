@@ -88,8 +88,8 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --win-bg: #e2e8f0;
-  --win-glass: color-mix(in srgb, rgba(255, 255, 255, 0.90) 96%, var(--accent) 4%);
+  --win-bg: color-mix(in srgb, #dce5ee 93%, var(--accent) 7%);
+  --win-glass: color-mix(in srgb, rgba(255, 255, 255, 0.92) 96%, var(--accent) 4%);
   --win-popover: color-mix(in srgb, rgb(255, 255, 255) 97%, var(--accent) 3%);
   --win-border: rgba(15, 23, 42, 0.15);
   --win-rim: rgba(255, 255, 255, 1);
@@ -101,7 +101,7 @@
   --pill-active-bg: rgba(255, 255, 255, 0.92);
   --pill-active-border: rgba(15, 23, 42, 0.24);
   --accent-ink: #ffffff;
-  --card-shadow: 0 12px 30px -12px rgba(15, 23, 42, 0.16);
+  --card-shadow: 0 12px 30px -12px color-mix(in srgb, var(--accent) 22%, rgba(15, 23, 42, 0.16));
   --status-danger-bg: rgba(225, 29, 72, 0.08);
   --status-danger-border: rgba(225, 29, 72, 0.34);
   --status-danger-text: #be123c;
@@ -129,7 +129,7 @@
 }
 [data-theme="light"][data-palette="amethyst"] {
   --accent: #9333ea;
-  --accent-2: #db2777;
+  --accent-2: #6366f1;
   --accent-text: #7e22ce;
 }
 
