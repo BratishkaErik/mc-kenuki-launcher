@@ -89,7 +89,7 @@ export function runScreenTransition(
 }
 
 /**
- * Runs a circular clip-path reveal from the clicked button for palette switches.
+ * Track 1 (Palette / Atmosphere): crisp circular clip-path reveal from the clicked button (420ms).
  */
 export function runThemeRevealTransition(
   origin: { x: number; y: number } | undefined,
@@ -137,7 +137,7 @@ export function runThemeRevealTransition(
 }
 
 /**
- * Runs a feathered radial wave transition from the clicked button for Light <-> Dark theme switches.
+ * Track 2 (Light <-> Dark Theme): smooth feathered wave (520ms) tailored for comfortable luminance adaptation.
  */
 export function runThemeModeTransition(
   origin: { x: number; y: number } | undefined,
@@ -168,7 +168,7 @@ export function runThemeModeTransition(
 }
 
 /**
- * Runs a calm, harmonious crossfade in passive/background windows when another window changes theme.
+ * Runs a calm crossfade in passive/background windows when another window changes theme.
  */
 export function runPassiveThemeTransition(update: () => void): void {
   const doc = typeof document !== "undefined" ? (document as ViewTransitionDoc) : undefined;

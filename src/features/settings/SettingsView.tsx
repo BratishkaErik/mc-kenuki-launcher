@@ -256,7 +256,7 @@ export function SettingsView({
               if (themeTimerRef.current !== null) window.clearTimeout(themeTimerRef.current);
               themeTimerRef.current = window.setTimeout(() => {
                 runThemeModeTransition(origin, () => onUpdate({ themeMode: mode }, screenMeta));
-              }, 130);
+              }, 75);
             }}
             options={[
               {
@@ -337,7 +337,7 @@ export function SettingsView({
               if (paletteTimerRef.current !== null) window.clearTimeout(paletteTimerRef.current);
               paletteTimerRef.current = window.setTimeout(() => {
                 runThemeRevealTransition(origin, () => onUpdate({ paletteMode: mode }, screenMeta));
-              }, 130);
+              }, 75);
             }}
             options={(
               [

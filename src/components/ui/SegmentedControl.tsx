@@ -1,4 +1,5 @@
 import { MouseEvent, ReactNode, useRef } from "react";
+import { mergeProps } from "@base-ui/react/merge-props";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { Radio } from "@base-ui/react/radio";
 import { motion } from "motion/react";
@@ -62,10 +63,11 @@ export function SegmentedControl<T extends string | number>({
         aria-label={ariaLabel}
         value={String(value)}
         disabled={disabled}
-        onValueChange={(nextStr) => {
+        onValueChange={(nextStr, details) => {
           const matched = options.find((o) => String(o.id) === String(nextStr));
           if (!matched) return;
-          const ev = lastMouseEventRef.current;
+          const nativeEv = details?.event as unknown as MouseEvent<HTMLButtonElement> | undefined;
+          const ev = lastMouseEventRef.current ?? nativeEv;
           lastMouseEventRef.current = undefined;
           onChange(matched.id, ev);
         }}
@@ -81,21 +83,21 @@ export function SegmentedControl<T extends string | number>({
               value={String(opt.id)}
               render={(props) => (
                 <button
-                  {...props}
-                  type="button"
-                  onClick={(e) => {
-                    lastMouseEventRef.current = e;
-                    props.onClick?.(e);
-                  }}
-                  className={`relative inline-flex items-center justify-center gap-1.5 ${
-                    fullWidth ? "flex-1" : ""
-                  } rounded-[var(--radius-control)] ${padClass} font-semibold leading-4 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] ${
-                    active
-                      ? tone === "accent"
-                        ? "text-[var(--accent-text)]"
-                        : "text-[var(--text-primary)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--control-hover)] hover:text-[var(--text-primary)]"
-                  }`}
+                  {...mergeProps(props, {
+                    type: "button" as const,
+                    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+                      lastMouseEventRef.current = e as unknown as MouseEvent<HTMLButtonElement>;
+                    },
+                    className: `relative inline-flex items-center justify-center gap-1.5 ${
+                      fullWidth ? "flex-1" : ""
+                    } rounded-[var(--radius-control)] ${padClass} font-semibold leading-4 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] ${
+                      active
+                        ? tone === "accent"
+                          ? "text-[var(--accent-text)]"
+                          : "text-[var(--text-primary)]"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--control-hover)] hover:text-[var(--text-primary)]"
+                    }`,
+                  })}
                 >
                   {active && layoutId ? (
                     <motion.span

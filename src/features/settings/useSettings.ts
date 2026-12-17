@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { ThemeBroadcastMeta, runPassiveThemeTransition } from "../../components/ui";
+import { ThemeBroadcastMeta } from "../../components/ui";
 import { LauncherSettings } from "../../types";
 import { resolveLanguage } from "../../i18n";
 
@@ -39,6 +39,8 @@ export function useSettings() {
   });
   const [clockTick, setClockTick] = useState(0);
   const [systemDark, setSystemDark] = useState<boolean>(() => getSystemPrefersDark());
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   const lang = useMemo(() => resolveLanguage(settings.language), [settings.language]);
 
@@ -51,7 +53,7 @@ export function useSettings() {
     [settings.paletteMode, clockTick]
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.setAttribute("data-theme", activeTheme);
     document.documentElement.setAttribute("data-palette", activePalette);
   }, [activeTheme, activePalette]);
@@ -83,7 +85,9 @@ export function useSettings() {
       if (!incoming) return;
       const meta = e.data.transition;
       if (meta) {
-        runPassiveThemeTransition(() => setSettings(incoming));
+        // Avoid running concurrent startViewTransition in two WebView2 windows of the same process
+        // (known Chromium STATUS_BREAKPOINT trigger); update passive window cleanly.
+        setSettings(incoming);
       } else {
         setSettings(incoming);
       }
@@ -93,24 +97,25 @@ export function useSettings() {
 
   const updateSettings = useCallback(
     (patch: Partial<LauncherSettings>, transition?: ThemeBroadcastMeta) => {
-      setSettings((prev) => {
-        const next = { ...prev, ...patch };
-        void invoke("save_settings", {
-          ramMb: next.ramMb,
-          minimizeToTray: next.minimizeToTray,
-          themeMode: next.themeMode,
-          paletteMode: next.paletteMode,
-          language: next.language,
-        }).catch(() => {});
-        try {
-          const ch = new BroadcastChannel(SETTINGS_CHANNEL);
-          ch.postMessage({ settings: next, transition });
-          ch.close();
-        } catch {
-          // Ignore outside WebView
-        }
-        return next;
-      });
+      const next = { ...settingsRef.current, ...patch };
+      settingsRef.current = next;
+      setSettings(next);
+
+      void invoke("save_settings", {
+        ramMb: next.ramMb,
+        minimizeToTray: next.minimizeToTray,
+        themeMode: next.themeMode,
+        paletteMode: next.paletteMode,
+        language: next.language,
+      }).catch(() => {});
+
+      try {
+        const ch = new BroadcastChannel(SETTINGS_CHANNEL);
+        ch.postMessage({ settings: next, transition });
+        ch.close();
+      } catch {
+        // Ignore outside WebView
+      }
     },
     [],
   );
