@@ -7,6 +7,40 @@ type ViewTransitionDoc = Document & {
   };
 };
 
+export interface ThemeBroadcastMeta {
+  kind: "theme" | "palette";
+  screenX: number;
+  screenY: number;
+}
+
+/**
+ * Converts local viewport coordinates into desktop-space logical coordinates
+ * accounting for native window titlebar chrome height when present.
+ */
+export function toScreenOrigin(origin?: { x: number; y: number }): {
+  screenX: number;
+  screenY: number;
+} {
+  if (typeof window === "undefined") return { screenX: 0, screenY: 0 };
+  const chromeTop = Math.max(0, window.outerHeight - window.innerHeight);
+  return {
+    screenX: window.screenX + (origin?.x ?? window.innerWidth / 2),
+    screenY: window.screenY + chromeTop + (origin?.y ?? window.innerHeight / 2),
+  };
+}
+
+/**
+ * Converts desktop-space logical coordinates back into local viewport coordinates.
+ */
+export function toLocalOrigin(screenX: number, screenY: number): { x: number; y: number } {
+  if (typeof window === "undefined") return { x: 0, y: 0 };
+  const chromeTop = Math.max(0, window.outerHeight - window.innerHeight);
+  return {
+    x: screenX - window.screenX,
+    y: screenY - window.screenY - chromeTop,
+  };
+}
+
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -70,8 +104,8 @@ export function runThemeRevealTransition(
   const x = origin?.x ?? window.innerWidth / 2;
   const y = origin?.y ?? window.innerHeight / 2;
   const endRadius = Math.hypot(
-    Math.max(x, window.innerWidth - x),
-    Math.max(y, window.innerHeight - y),
+    Math.max(Math.abs(x), Math.abs(window.innerWidth - x)),
+    Math.max(Math.abs(y), Math.abs(window.innerHeight - y)),
   );
 
   doc.documentElement.setAttribute("data-theme-transition", "reveal");
@@ -118,8 +152,14 @@ export function runThemeModeTransition(
   const root = doc.documentElement;
   const x = origin?.x ?? window.innerWidth / 2;
   const y = origin?.y ?? window.innerHeight / 2;
+  const endRadius = Math.hypot(
+    Math.max(Math.abs(x), Math.abs(window.innerWidth - x)),
+    Math.max(Math.abs(y), Math.abs(window.innerHeight - y)),
+  );
+
   root.style.setProperty("--theme-wave-x", `${x}px`);
   root.style.setProperty("--theme-wave-y", `${y}px`);
+  root.style.setProperty("--theme-wave-end", `${Math.ceil(endRadius)}px`);
   root.setAttribute("data-theme-transition", "wave");
 
   const transition = doc.startViewTransition(() => {
@@ -130,5 +170,6 @@ export function runThemeModeTransition(
     root.removeAttribute("data-theme-transition");
     root.style.removeProperty("--theme-wave-x");
     root.style.removeProperty("--theme-wave-y");
+    root.style.removeProperty("--theme-wave-end");
   });
 }

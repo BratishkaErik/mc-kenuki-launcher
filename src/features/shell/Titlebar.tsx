@@ -15,6 +15,8 @@ interface TitlebarProps {
   lang: LangCode;
   availableUpdate: LauncherUpdateInfo | null;
   updateProgress: number | null;
+  devSimActive?: boolean;
+  onDisableDevSim?: () => void;
   labels: {
     backToLaunch: string;
     profileOnSite: string;
@@ -31,12 +33,21 @@ interface TitlebarProps {
   onInstallUpdate: () => void;
 }
 
+const EASTER_QUOTES = [
+  "Криперы под контролем",
+  "Алмазная кирка заряжена",
+  "+100 к удаче в шахте",
+  "Заряжено редстоуном",
+];
+
 export function Titlebar({
   session,
   screen,
   lang,
   availableUpdate,
   updateProgress,
+  devSimActive = false,
+  onDisableDevSim,
   labels,
   contextAction,
   onBack,
@@ -48,6 +59,10 @@ export function Titlebar({
   const [profileOpen, setProfileOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
+  const [cubeSpins, setCubeSpins] = useState(0);
+  const [easterText, setEasterText] = useState<string | null>(null);
+  const logoClicksRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
+  const easterTimerRef = useRef<number | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const langBtnRef = useRef<HTMLButtonElement | null>(null);
   const profileBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -75,8 +90,24 @@ export function Titlebar({
     return () => {
       document.removeEventListener("mousedown", onDocClick);
       window.removeEventListener("keydown", onKeyDown);
+      if (easterTimerRef.current !== null) window.clearTimeout(easterTimerRef.current);
     };
   }, []);
+
+  const handleLogoClick = () => {
+    const now = Date.now();
+    const cur = logoClicksRef.current;
+    const count = now - cur.lastAt < 1400 ? cur.count + 1 : 1;
+    logoClicksRef.current = { count, lastAt: now };
+    if (count >= 5) {
+      logoClicksRef.current = { count: 0, lastAt: 0 };
+      setCubeSpins((s) => s + 1);
+      const quote = EASTER_QUOTES[Math.floor(Math.random() * EASTER_QUOTES.length)];
+      setEasterText(quote);
+      if (easterTimerRef.current !== null) window.clearTimeout(easterTimerRef.current);
+      easterTimerRef.current = window.setTimeout(() => setEasterText(null), 2400);
+    }
+  };
 
   const currentLangLabel = LANGUAGE_OPTIONS.find((l) => l.code === lang)?.label ?? "English";
 
@@ -115,13 +146,23 @@ export function Titlebar({
           </Button>
         ) : (
           <div data-tauri-drag-region className="flex items-center gap-3">
-            <img
-              src="/icon.png"
-              alt="KenukiMC"
-              className="h-[26px] w-[26px] rounded-lg object-cover shadow-sm"
-            />
+            <motion.button
+              type="button"
+              onClick={handleLogoClick}
+              whileHover={{ rotate: [0, -8, 6, 0] }}
+              animate={{ rotate: cubeSpins * 360 }}
+              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              className="grid shrink-0 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              aria-label="KenukiMC"
+            >
+              <img
+                src="/icon.png"
+                alt="KenukiMC"
+                className="h-[26px] w-[26px] rounded-lg object-cover shadow-sm"
+              />
+            </motion.button>
             <span className="text-[14px] font-bold tracking-tight text-[var(--text-primary)]">
-              KenukiMC
+              {easterText ?? "KenukiMC"}
             </span>
           </div>
         )}
@@ -255,6 +296,17 @@ export function Titlebar({
 
         {/* Persistent Window Chrome & Update Indicator */}
         <div className="vt-titlebar-chrome flex items-center gap-1.5">
+        {devSimActive && (
+          <button
+            type="button"
+            onClick={onDisableDevSim}
+            title="Режим симуляции активен — нажмите, чтобы отключить"
+            className="ot-badge inline-flex h-[22px] items-center gap-1 rounded-full border border-[var(--status-warn-text)]/35 bg-[var(--status-warn-bg)] px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--status-warn-text)] transition-transform hover:brightness-110 active:scale-95"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-warn-text)]" />
+            <span>SIM</span>
+          </button>
+        )}
         {/* Discord-style Update Icon when a newer release is available */}
         {availableUpdate && (
           <div className="relative">

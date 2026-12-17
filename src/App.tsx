@@ -102,6 +102,7 @@ export default function App() {
     devActive,
     devState,
     openDevWindow,
+    disableDevMode,
     effectiveSession,
     effectiveStatus,
     effectiveApiReachable,
@@ -166,7 +167,7 @@ export default function App() {
           onOpenLogsDir={() => void openLogsDir()}
           onVerifyFiles={() => void verifyFiles()}
           onCheckUpdates={checkUpdates}
-          onOpenDevSimulator={import.meta.env.DEV ? () => void openDevWindow() : undefined}
+          onOpenDevSimulator={() => void openDevWindow()}
         />
       </MotionConfig>
     );
@@ -230,6 +231,8 @@ export default function App() {
           lang={lang}
           availableUpdate={effectiveUpdate}
           updateProgress={effectiveUpdateProgress}
+          devSimActive={devActive}
+          onDisableDevSim={disableDevMode}
           labels={t}
           contextAction={
             selectedNews?.url
@@ -345,9 +348,7 @@ export default function App() {
                   void verifyFiles();
                 }}
                 onCheckUpdates={checkUpdates}
-                onOpenDevSimulator={
-                  import.meta.env.DEV ? () => void openDevWindow() : undefined
-                }
+                onOpenDevSimulator={() => void openDevWindow()}
               />
             </main>
           )}

@@ -225,9 +225,9 @@ export function ServerDashboard({
                 {players.map((p) => (
                   <div
                     key={p.uuid}
-                    className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--control-bg)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--text-primary)]"
+                    className="group inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--control-bg)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--text-primary)] transition-transform duration-150 hover:-translate-y-0.5"
                   >
-                    <span className="inline-flex shrink-0 overflow-hidden rounded-[4px] shadow-[0_2px_6px_rgba(0,0,0,0.32)] ring-1 ring-white/15">
+                    <span className="inline-flex shrink-0 overflow-hidden rounded-[4px] shadow-[0_2px_6px_rgba(0,0,0,0.32)] ring-1 ring-white/15 transition-transform duration-150 group-hover:rotate-[-4deg] group-hover:scale-105">
                       <SkinHead
                         username={p.username}
                         skinUrl={p.skinUrl ?? skinUrlForUuid(p.uuid)}

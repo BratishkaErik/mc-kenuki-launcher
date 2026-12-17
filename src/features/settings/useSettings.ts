@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import {
+  ThemeBroadcastMeta,
+  runThemeModeTransition,
+  runThemeRevealTransition,
+  toLocalOrigin,
+} from "../../components/ui";
 import { LauncherSettings } from "../../types";
 import { resolveLanguage } from "../../i18n";
 
@@ -75,34 +81,49 @@ export function useSettings() {
       .catch(() => {});
 
     const ch = new BroadcastChannel(SETTINGS_CHANNEL);
-    ch.onmessage = (e: MessageEvent<{ settings?: LauncherSettings }>) => {
-      if (e.data?.settings) {
-        setSettings(e.data.settings);
+    ch.onmessage = (
+      e: MessageEvent<{ settings?: LauncherSettings; transition?: ThemeBroadcastMeta }>,
+    ) => {
+      const incoming = e.data?.settings;
+      if (!incoming) return;
+      const meta = e.data.transition;
+      if (meta) {
+        const local = toLocalOrigin(meta.screenX, meta.screenY);
+        if (meta.kind === "theme") {
+          runThemeModeTransition(local, () => setSettings(incoming));
+        } else {
+          runThemeRevealTransition(local, () => setSettings(incoming));
+        }
+      } else {
+        setSettings(incoming);
       }
     };
     return () => ch.close();
   }, []);
 
-  const updateSettings = useCallback((patch: Partial<LauncherSettings>) => {
-    setSettings((prev) => {
-      const next = { ...prev, ...patch };
-      void invoke("save_settings", {
-        ramMb: next.ramMb,
-        minimizeToTray: next.minimizeToTray,
-        themeMode: next.themeMode,
-        paletteMode: next.paletteMode,
-        language: next.language,
-      }).catch(() => {});
-      try {
-        const ch = new BroadcastChannel(SETTINGS_CHANNEL);
-        ch.postMessage({ settings: next });
-        ch.close();
-      } catch {
-        // Ignore outside WebView
-      }
-      return next;
-    });
-  }, []);
+  const updateSettings = useCallback(
+    (patch: Partial<LauncherSettings>, transition?: ThemeBroadcastMeta) => {
+      setSettings((prev) => {
+        const next = { ...prev, ...patch };
+        void invoke("save_settings", {
+          ramMb: next.ramMb,
+          minimizeToTray: next.minimizeToTray,
+          themeMode: next.themeMode,
+          paletteMode: next.paletteMode,
+          language: next.language,
+        }).catch(() => {});
+        try {
+          const ch = new BroadcastChannel(SETTINGS_CHANNEL);
+          ch.postMessage({ settings: next, transition });
+          ch.close();
+        } catch {
+          // Ignore outside WebView
+        }
+        return next;
+      });
+    },
+    [],
+  );
 
   const markLaunchedAt = useCallback((iso: string) => {
     setSettings((prev) => ({ ...prev, lastLaunchedAt: iso }));

@@ -77,6 +77,20 @@ export function useDevOverrides({
     }
   }, []);
 
+  const disableDevMode = useCallback(() => {
+    setDevState((prev) => {
+      const next = { ...prev, enabled: false };
+      try {
+        const ch = new BroadcastChannel(DEV_CHANNEL_NAME);
+        ch.postMessage({ state: next });
+        ch.close();
+      } catch {
+        // Ignore outside WebView
+      }
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     if (!import.meta.env.DEV || isDevWindow) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -90,7 +104,7 @@ export function useDevOverrides({
   }, [isDevWindow, openDevWindow]);
 
   useEffect(() => {
-    if (!import.meta.env.DEV || isDevWindow) return;
+    if (isDevWindow) return;
     let ch: BroadcastChannel | null = null;
     try {
       ch = new BroadcastChannel(DEV_CHANNEL_NAME);
@@ -106,7 +120,7 @@ export function useDevOverrides({
     return () => ch?.close();
   }, [isDevWindow, onScenarioChange]);
 
-  const active = import.meta.env.DEV && devState.enabled;
+  const active = devState.enabled;
 
   const effectiveSession: LauncherSession | null = useMemo(() => {
     if (!active) return session;
@@ -238,6 +252,7 @@ export function useDevOverrides({
     devActive: active,
     devState,
     openDevWindow,
+    disableDevMode,
     effectiveSession,
     effectiveStatus,
     effectiveApiReachable,

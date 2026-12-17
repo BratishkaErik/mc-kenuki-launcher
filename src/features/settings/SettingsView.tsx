@@ -22,8 +22,10 @@ import {
   SettingRow,
   Slider,
   Switch,
+  ThemeBroadcastMeta,
   runThemeModeTransition,
   runThemeRevealTransition,
+  toScreenOrigin,
 } from "../../components/ui";
 import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
 import { LauncherSession, LauncherSettings } from "../../types";
@@ -68,7 +70,7 @@ interface SettingsViewProps {
     upToDate: string;
   };
   isStandalone?: boolean;
-  onUpdate: (patch: Partial<LauncherSettings>) => void;
+  onUpdate: (patch: Partial<LauncherSettings>, transition?: ThemeBroadcastMeta) => void;
   onOpenGameDir: () => void;
   onOpenLogsDir?: () => void;
   onVerifyFiles: () => void;
@@ -107,6 +109,7 @@ export function SettingsView({
   const [visualPalette, setVisualPalette] = useState(settings.paletteMode);
   const themeTimerRef = useRef<number | null>(null);
   const paletteTimerRef = useRef<number | null>(null);
+  const versionClicksRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
   const langRef = useRef<HTMLDivElement | null>(null);
   const langBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -200,8 +203,8 @@ export function SettingsView({
             description={settings.gameDir}
             monoDescription
             control={
-              <Button variant="secondary" size="sm" onClick={onOpenGameDir}>
-                <FolderOpen className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+              <Button variant="secondary" size="sm" onClick={onOpenGameDir} className="group">
+                <FolderOpen className="h-3.5 w-3.5 text-[var(--text-secondary)] transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-110" />
                 <span>{labels.openFolder}</span>
               </Button>
             }
@@ -213,21 +216,21 @@ export function SettingsView({
             control={
               <>
                 {onOpenLogsDir && (
-                  <Button variant="secondary" size="sm" onClick={onOpenLogsDir}>
-                    <FileText className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                  <Button variant="secondary" size="sm" onClick={onOpenLogsDir} className="group">
+                    <FileText className="h-3.5 w-3.5 text-[var(--text-secondary)] transition-transform duration-200 group-hover:scale-110" />
                     <span>{labels.openLogs}</span>
                   </Button>
                 )}
-                <Button variant="secondary" size="sm" onClick={handleCopyDiagReport}>
+                <Button variant="secondary" size="sm" onClick={handleCopyDiagReport} className="group">
                   {reportCopied ? (
                     <Check className="h-3.5 w-3.5 text-[var(--status-ok-text)]" />
                   ) : (
-                    <Copy className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                    <Copy className="h-3.5 w-3.5 text-[var(--text-secondary)] transition-transform duration-200 group-hover:scale-110" />
                   )}
                   <span>{reportCopied ? labels.copied : labels.diagReport}</span>
                 </Button>
-                <Button variant="secondary" size="sm" disabled={busy} onClick={onVerifyFiles}>
-                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                <Button variant="secondary" size="sm" disabled={busy} onClick={onVerifyFiles} className="group">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--text-secondary)] transition-transform duration-200 group-hover:scale-110" />
                   <span>{labels.verifyFiles}</span>
                 </Button>
               </>
@@ -260,10 +263,11 @@ export function SettingsView({
             value={visualTheme}
             onChange={(mode, e) => {
               const origin = e ? { x: e.clientX, y: e.clientY } : undefined;
+              const screenMeta: ThemeBroadcastMeta = { kind: "theme", ...toScreenOrigin(origin) };
               setVisualTheme(mode);
               if (themeTimerRef.current !== null) window.clearTimeout(themeTimerRef.current);
               themeTimerRef.current = window.setTimeout(() => {
-                runThemeModeTransition(origin, () => onUpdate({ themeMode: mode }));
+                runThemeModeTransition(origin, () => onUpdate({ themeMode: mode }, screenMeta));
               }, 130);
             }}
             options={[
@@ -340,10 +344,11 @@ export function SettingsView({
             value={visualPalette}
             onChange={(mode, e) => {
               const origin = e ? { x: e.clientX, y: e.clientY } : undefined;
+              const screenMeta: ThemeBroadcastMeta = { kind: "palette", ...toScreenOrigin(origin) };
               setVisualPalette(mode);
               if (paletteTimerRef.current !== null) window.clearTimeout(paletteTimerRef.current);
               paletteTimerRef.current = window.setTimeout(() => {
-                runThemeRevealTransition(origin, () => onUpdate({ paletteMode: mode }));
+                runThemeRevealTransition(origin, () => onUpdate({ paletteMode: mode }, screenMeta));
               }, 130);
             }}
             options={(
@@ -517,7 +522,20 @@ export function SettingsView({
                   </span>
                 </button>
               )}
-              <span className="ot-id whitespace-nowrap text-[12px] text-[var(--text-muted)]">
+              <span
+                onClick={() => {
+                  if (!onOpenDevSimulator) return;
+                  const now = Date.now();
+                  const cur = versionClicksRef.current;
+                  const count = now - cur.lastAt < 1800 ? cur.count + 1 : 1;
+                  versionClicksRef.current = { count, lastAt: now };
+                  if (count >= 7) {
+                    versionClicksRef.current = { count: 0, lastAt: 0 };
+                    onOpenDevSimulator();
+                  }
+                }}
+                className="ot-id cursor-default select-none whitespace-nowrap text-[12px] text-[var(--text-muted)]"
+              >
                 {labels.versionLabel} {appVersion}
                 {import.meta.env.DEV ? " (dev)" : ""}
               </span>

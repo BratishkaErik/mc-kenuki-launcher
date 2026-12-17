@@ -28,8 +28,8 @@ export function SettingRow({
         {description && (
           <Text
             as="div"
-            variant={monoDescription ? "code" : "meta"}
-            className="mt-0.5 truncate text-[12px] text-[var(--text-muted)]"
+            variant={monoDescription ? "path" : "meta"}
+            className="mt-0.5"
             title={monoDescription ? description : undefined}
           >
             {description}

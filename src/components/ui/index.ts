@@ -21,10 +21,13 @@ export type { SurfaceElevation, SurfaceProps, SurfaceRadius } from "./Surface";
 export { Switch } from "./Switch";
 export type { SwitchProps } from "./Switch";
 export { Text } from "./Text";
-export type { TextProps, TextVariant } from "./Text";
+export type { TextProps, TextVariant, TextWrap } from "./Text";
 export {
   runScreenTransition,
   runThemeModeTransition,
   runThemeRevealTransition,
   runViewTransition,
+  toLocalOrigin,
+  toScreenOrigin,
+  type ThemeBroadcastMeta,
 } from "./viewTransition";

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowDownCircle,
   Bug,
@@ -83,6 +83,20 @@ export function DevSimulatorWindow({
       // Ignore if BroadcastChannel unavailable
     }
   };
+
+  useEffect(() => {
+    const resetOnClose = () => {
+      try {
+        const ch = new BroadcastChannel(DEV_CHANNEL_NAME);
+        ch.postMessage({ state: { ...DEFAULT_DEV_SIM_STATE, enabled: false } });
+        ch.close();
+      } catch {
+        // Ignore if BroadcastChannel unavailable
+      }
+    };
+    window.addEventListener("beforeunload", resetOnClose);
+    return () => window.removeEventListener("beforeunload", resetOnClose);
+  }, []);
 
   const patch = <K extends keyof DevSimState>(key: K, val: DevSimState[K]) => {
     broadcast({ ...state, enabled: true, [key]: val });
