@@ -197,17 +197,19 @@ export function ServerDashboard({
                 {totalOnline === 0 ? labels.emptyServer : `${labels.playersCount(totalOnline)}`}
               </div>
             ) : players.length <= 6 ? (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-wrap gap-2">
                 {players.map((p) => (
                   <div
                     key={p.uuid}
-                    className="flex items-center gap-2 rounded-[10px] border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--text-primary)]"
+                    className="inline-flex items-center gap-2 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--text-primary)]"
                   >
-                    <SkinHead
-                      username={p.username}
-                      skinUrl={p.skinUrl ?? skinUrlForUuid(p.uuid)}
-                      size={20}
-                    />
+                    <span className="shrink-0 rounded-[4px] shadow-[0_2px_6px_rgba(0,0,0,0.32)] ring-1 ring-white/15">
+                      <SkinHead
+                        username={p.username}
+                        skinUrl={p.skinUrl ?? skinUrlForUuid(p.uuid)}
+                        size={20}
+                      />
+                    </span>
                     <span className="truncate">{p.username}</span>
                   </div>
                 ))}
