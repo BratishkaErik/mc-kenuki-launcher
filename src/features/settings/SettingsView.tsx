@@ -26,6 +26,7 @@ import {
   runThemeModeTransition,
   runThemeRevealTransition,
   toScreenOrigin,
+  useMultiClick,
 } from "../../components/ui";
 import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
 import { LauncherSession, LauncherSettings } from "../../types";
@@ -109,7 +110,9 @@ export function SettingsView({
   const [visualPalette, setVisualPalette] = useState(settings.paletteMode);
   const themeTimerRef = useRef<number | null>(null);
   const paletteTimerRef = useRef<number | null>(null);
-  const versionClicksRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
+  const handleVersionClick = useMultiClick(7, 1800, () => {
+    onOpenDevSimulator?.();
+  });
   const langRef = useRef<HTMLDivElement | null>(null);
   const langBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -523,17 +526,7 @@ export function SettingsView({
                 </button>
               )}
               <span
-                onClick={() => {
-                  if (!onOpenDevSimulator) return;
-                  const now = Date.now();
-                  const cur = versionClicksRef.current;
-                  const count = now - cur.lastAt < 1800 ? cur.count + 1 : 1;
-                  versionClicksRef.current = { count, lastAt: now };
-                  if (count >= 7) {
-                    versionClicksRef.current = { count: 0, lastAt: 0 };
-                    onOpenDevSimulator();
-                  }
-                }}
+                onClick={handleVersionClick}
                 className="ot-id cursor-default select-none whitespace-nowrap text-[12px] text-[var(--text-muted)]"
               >
                 {labels.versionLabel} {appVersion}

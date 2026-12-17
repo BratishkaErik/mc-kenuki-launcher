@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ArrowDownToLine, ArrowLeft, ChevronDown, ExternalLink, Globe, LogOut, Minus, Settings, User, X } from "lucide-react";
 import { motion } from "motion/react";
-import { AnchoredPopover, Button, MenuItem } from "../../components/ui";
+import { AnchoredPopover, Button, MenuItem, useMultiClick } from "../../components/ui";
 import { PROFILE_URL } from "../../config";
 import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
 import { LauncherSession, LauncherUpdateInfo } from "../../types";
@@ -61,7 +61,6 @@ export function Titlebar({
   const [updateOpen, setUpdateOpen] = useState(false);
   const [cubeSpins, setCubeSpins] = useState(0);
   const [easterText, setEasterText] = useState<string | null>(null);
-  const logoClicksRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
   const easterTimerRef = useRef<number | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const langBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -94,20 +93,13 @@ export function Titlebar({
     };
   }, []);
 
-  const handleLogoClick = () => {
-    const now = Date.now();
-    const cur = logoClicksRef.current;
-    const count = now - cur.lastAt < 1400 ? cur.count + 1 : 1;
-    logoClicksRef.current = { count, lastAt: now };
-    if (count >= 5) {
-      logoClicksRef.current = { count: 0, lastAt: 0 };
-      setCubeSpins((s) => s + 1);
-      const quote = EASTER_QUOTES[Math.floor(Math.random() * EASTER_QUOTES.length)];
-      setEasterText(quote);
-      if (easterTimerRef.current !== null) window.clearTimeout(easterTimerRef.current);
-      easterTimerRef.current = window.setTimeout(() => setEasterText(null), 2400);
-    }
-  };
+  const handleLogoClick = useMultiClick(5, 1400, () => {
+    setCubeSpins((s) => s + 1);
+    const quote = EASTER_QUOTES[Math.floor(Math.random() * EASTER_QUOTES.length)];
+    setEasterText(quote);
+    if (easterTimerRef.current !== null) window.clearTimeout(easterTimerRef.current);
+    easterTimerRef.current = window.setTimeout(() => setEasterText(null), 2400);
+  });
 
   const currentLangLabel = LANGUAGE_OPTIONS.find((l) => l.code === lang)?.label ?? "English";
 
@@ -150,16 +142,21 @@ export function Titlebar({
               type="button"
               onClick={handleLogoClick}
               whileHover={{ rotate: [0, -8, 6, 0] }}
-              animate={{ rotate: cubeSpins * 360 }}
               transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
               className="grid shrink-0 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               aria-label="KenukiMC"
             >
-              <img
-                src="/icon.png"
-                alt="KenukiMC"
-                className="h-[26px] w-[26px] rounded-lg object-cover shadow-sm"
-              />
+              <motion.span
+                animate={{ rotate: cubeSpins * 360 }}
+                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                className="grid place-items-center"
+              >
+                <img
+                  src="/icon.png"
+                  alt="KenukiMC"
+                  className="h-[26px] w-[26px] rounded-lg object-cover shadow-sm"
+                />
+              </motion.span>
             </motion.button>
             <span className="text-[14px] font-bold tracking-tight text-[var(--text-primary)]">
               {easterText ?? "KenukiMC"}

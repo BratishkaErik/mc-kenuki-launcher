@@ -22,6 +22,7 @@ export { Switch } from "./Switch";
 export type { SwitchProps } from "./Switch";
 export { Text } from "./Text";
 export type { TextProps, TextVariant, TextWrap } from "./Text";
+export { useMultiClick } from "./useMultiClick";
 export {
   runScreenTransition,
   runThemeModeTransition,

@@ -65,15 +65,14 @@ export function ServerDashboard({
       <div className="grid min-h-0 flex-1 grid-cols-[1.06fr_1fr] gap-4">
         {/* Left Column */}
         <div className="flex min-h-0 flex-col gap-4">
-          {/* Server Card (two-tier framed layout with CTA) */}
+          {/* Server Card (inverted two-tier: calm outer tray, crisp elevated hero tile) */}
           <Surface
-            elevation={2}
+            elevation={1}
             radius="card"
-            glow
             className={`transition-opacity duration-200 ${
               status && !status.online ? "opacity-85" : ""
             }`}
-            contentClassName="flex flex-col gap-2.5 p-3.5"
+            contentClassName="flex flex-col gap-2.5 p-3"
           >
             {/* Top Status Row */}
             <div className="flex items-center justify-between gap-2 px-0.5">
@@ -132,10 +131,11 @@ export function ServerDashboard({
               </Badge>
             </div>
 
-            {/* Nested Inner Server Tile with CTA */}
+            {/* Elevated Inner Server Hero Tile with CTA */}
             <Surface
-              elevation={0}
+              elevation={2}
               radius="track"
+              glow
               contentClassName="flex items-center justify-between gap-3 p-3"
             >
               <div className="min-w-0">
