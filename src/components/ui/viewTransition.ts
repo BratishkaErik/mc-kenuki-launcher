@@ -159,17 +159,32 @@ export function runThemeModeTransition(
 
   root.style.setProperty("--theme-wave-x", `${x}px`);
   root.style.setProperty("--theme-wave-y", `${y}px`);
-  root.style.setProperty("--theme-wave-end", `${Math.ceil(endRadius)}px`);
   root.setAttribute("data-theme-transition", "wave");
 
   const transition = doc.startViewTransition(() => {
     flushSync(update);
   });
 
+  transition.ready
+    .then(() => {
+      doc.documentElement.animate(
+        [
+          { "--theme-wave-r": "-180px" } as Keyframe,
+          { "--theme-wave-r": `${Math.ceil(endRadius)}px` } as Keyframe,
+        ],
+        {
+          duration: 720,
+          easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+          pseudoElement: "::view-transition-new(root)",
+          fill: "both",
+        },
+      );
+    })
+    .catch(() => {});
+
   transition.finished.finally(() => {
     root.removeAttribute("data-theme-transition");
     root.style.removeProperty("--theme-wave-x");
     root.style.removeProperty("--theme-wave-y");
-    root.style.removeProperty("--theme-wave-end");
   });
 }

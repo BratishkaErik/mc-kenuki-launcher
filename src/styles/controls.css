@@ -245,14 +245,4 @@
     #000 var(--theme-wave-r),
     transparent calc(var(--theme-wave-r) + 180px)
   );
-  animation: vt-theme-wave 720ms cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-
-@keyframes vt-theme-wave {
-  from {
-    --theme-wave-r: -180px;
-  }
-  to {
-    --theme-wave-r: var(--theme-wave-end, 1200px);
-  }
 }

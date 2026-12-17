@@ -65,15 +65,17 @@ export function ServerDashboard({
       <div className="grid min-h-0 flex-1 grid-cols-[1.06fr_1fr] gap-4">
         {/* Left Column */}
         <div className="flex min-h-0 flex-col gap-4">
-          {/* Server Card (inverted two-tier: calm outer tray, crisp elevated hero tile) */}
-          <Surface
-            elevation={1}
-            radius="card"
-            className={`transition-opacity duration-200 ${
+          {/* Server Card (Liquid Glass outer frame + crisp elevated hero tile) */}
+          <div
+            className={`relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-3 backdrop-blur-md saturate-150 transition-opacity duration-200 ${
               status && !status.online ? "opacity-85" : ""
             }`}
-            contentClassName="flex flex-col gap-2.5 p-3"
+            style={{
+              background: "rgba(255, 255, 255, 0.14)",
+              boxShadow: "inset 0 1px 0 var(--rim-specular), 0 12px 30px -14px rgba(0, 0, 0, 0.28)",
+            }}
           >
+            <div className="flex flex-col gap-2.5">
             {/* Top Status Row */}
             <div className="flex items-center justify-between gap-2 px-0.5">
               {status?.online ? (
@@ -195,7 +197,8 @@ export function ServerDashboard({
                 </Button>
               )}
             </Surface>
-          </Surface>
+            </div>
+          </div>
 
           {/* Adaptive Players Card */}
           <Surface
