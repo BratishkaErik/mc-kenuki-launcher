@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ArrowDownToLine, ArrowLeft, ChevronDown, ExternalLink, Globe, LogOut, Minus, Settings, User, X } from "lucide-react";
 import { motion } from "motion/react";
-import { AnchoredPopover, Button, MenuItem, useMultiClick } from "../../components/ui";
+import { ActionMenu, ActionMenuItem, AnchoredPopover, Button, useMultiClick } from "../../components/ui";
 import { PROFILE_URL } from "../../config";
 import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
 import { LauncherSession, LauncherUpdateInfo } from "../../types";
@@ -56,15 +56,11 @@ export function Titlebar({
   onChangeLang,
   onInstallUpdate,
 }: TitlebarProps) {
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [langOpen, setLangOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [cubeSpins, setCubeSpins] = useState(0);
   const [easterText, setEasterText] = useState<string | null>(null);
   const easterTimerRef = useRef<number | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const langBtnRef = useRef<HTMLButtonElement | null>(null);
-  const profileBtnRef = useRef<HTMLButtonElement | null>(null);
   const updateBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -72,15 +68,11 @@ export function Titlebar({
       const target = e.target as HTMLElement | null;
       if (target?.closest("[data-popover-portal]")) return;
       if (menuRef.current && !menuRef.current.contains(target)) {
-        setProfileOpen(false);
-        setLangOpen(false);
         setUpdateOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setProfileOpen(false);
-        setLangOpen(false);
         setUpdateOpen(false);
       }
     };
@@ -170,37 +162,33 @@ export function Titlebar({
         <div className="vt-titlebar-context flex items-center gap-1.5">
         {/* Language Picker on Login Screen */}
         {screen === "login" && (
-          <div className="relative">
-            <button
-              ref={langBtnRef}
-              type="button"
-              onClick={() => {
-                setProfileOpen(false);
-                setUpdateOpen(false);
-                setLangOpen((prev) => !prev);
-              }}
-              className="inline-flex h-[30px] items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--control-bg)] px-2.5 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--control-hover)]"
-            >
-              <Globe className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-              <span>{currentLangLabel}</span>
-              <ChevronDown className="h-3 w-3 text-[var(--text-secondary)]" />
-            </button>
-
-            <AnchoredPopover open={langOpen} anchorRef={langBtnRef} className="min-w-[160px]">
-              {LANGUAGE_OPTIONS.map((opt) => (
-                <MenuItem
-                  key={opt.code}
-                  active={opt.code === lang}
-                  onClick={() => {
-                    onChangeLang(opt.code);
-                    setLangOpen(false);
-                  }}
-                >
-                  {opt.label}
-                </MenuItem>
-              ))}
-            </AnchoredPopover>
-          </div>
+          <ActionMenu
+            className="min-w-[160px]"
+            trigger={(open) => (
+              <button
+                type="button"
+                className="inline-flex h-[30px] items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--control-bg)] px-2.5 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--control-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              >
+                <Globe className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                <span>{currentLangLabel}</span>
+                <ChevronDown
+                  className={`h-3 w-3 text-[var(--text-secondary)] transition-transform duration-200 ${
+                    open ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+            )}
+          >
+            {LANGUAGE_OPTIONS.map((opt) => (
+              <ActionMenuItem
+                key={opt.code}
+                active={opt.code === lang}
+                onSelect={() => onChangeLang(opt.code)}
+              >
+                {opt.label}
+              </ActionMenuItem>
+            ))}
+          </ActionMenu>
         )}
 
         {/* Contextual Screen Action (Settings / News) */}
@@ -219,59 +207,46 @@ export function Titlebar({
         {/* Authenticated Profile Pill & Settings (Main screen only) */}
         {screen === "main" && session && (
           <>
-            <div className="relative">
-              <button
-                ref={profileBtnRef}
-                type="button"
-                onClick={() => {
-                  setLangOpen(false);
-                  setUpdateOpen(false);
-                  setProfileOpen((prev) => !prev);
-                }}
-                className={`group inline-flex h-[30px] items-center gap-2 rounded-[var(--radius-control)] px-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 ${
-                  profileOpen ? "bg-[var(--control-hover)]" : "hover:bg-[var(--control-hover)]"
-                }`}
-              >
-                <span className="grid place-items-center overflow-hidden rounded-[5px] ring-1 ring-[var(--border-subtle)]">
-                  <SkinHead username={session.username} skinUrl={session.skinUrl} size={20} />
-                </span>
-                <span className="max-w-[130px] truncate">{session.username}</span>
-                <ChevronDown
-                  className={`h-3 w-3 text-[var(--text-secondary)] transition-transform duration-200 ${
-                    profileOpen ? "rotate-180" : ""
+            <ActionMenu
+              className="min-w-[196px]"
+              trigger={(open) => (
+                <button
+                  type="button"
+                  className={`group inline-flex h-[30px] items-center gap-2 rounded-[var(--radius-control)] px-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                    open ? "bg-[var(--control-hover)]" : "hover:bg-[var(--control-hover)]"
                   }`}
-                />
-              </button>
-
-              <AnchoredPopover open={profileOpen} anchorRef={profileBtnRef} className="min-w-[196px]">
-                <MenuItem
-                  icon={<User className="h-3.5 w-3.5 text-[var(--text-secondary)]" />}
-                  trailing={<span className="text-[11px] text-[var(--text-muted)]">↗</span>}
-                  onClick={() => {
-                    setProfileOpen(false);
-                    void openUrl(PROFILE_URL);
-                  }}
                 >
-                  {labels.profileOnSite}
-                </MenuItem>
-                <MenuItem
-                  tone="danger"
-                  icon={<LogOut className="h-3.5 w-3.5" />}
-                  onClick={() => {
-                    setProfileOpen(false);
-                    onLogout();
-                  }}
-                >
-                  {labels.signOut}
-                </MenuItem>
-              </AnchoredPopover>
-            </div>
+                  <span className="grid place-items-center overflow-hidden rounded-[5px] ring-1 ring-[var(--border-subtle)]">
+                    <SkinHead username={session.username} skinUrl={session.skinUrl} size={20} />
+                  </span>
+                  <span className="max-w-[130px] truncate">{session.username}</span>
+                  <ChevronDown
+                    className={`h-3 w-3 text-[var(--text-secondary)] transition-transform duration-200 ${
+                      open ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+              )}
+            >
+              <ActionMenuItem
+                icon={<User className="h-3.5 w-3.5 text-[var(--text-secondary)]" />}
+                trailing={<span className="text-[11px] text-[var(--text-muted)]">↗</span>}
+                onSelect={() => void openUrl(PROFILE_URL)}
+              >
+                {labels.profileOnSite}
+              </ActionMenuItem>
+              <ActionMenuItem
+                tone="danger"
+                icon={<LogOut className="h-3.5 w-3.5" />}
+                onSelect={onLogout}
+              >
+                {labels.signOut}
+              </ActionMenuItem>
+            </ActionMenu>
 
             <button
               type="button"
               onClick={(e) => {
-                setProfileOpen(false);
-                setLangOpen(false);
                 setUpdateOpen(false);
                 onToggleSettings(e.ctrlKey || e.shiftKey);
               }}
@@ -311,8 +286,6 @@ export function Titlebar({
               ref={updateBtnRef}
               type="button"
               onClick={() => {
-                setProfileOpen(false);
-                setLangOpen(false);
                 setUpdateOpen((prev) => !prev);
               }}
               title={labels.updateAvailable(availableUpdate.version)}

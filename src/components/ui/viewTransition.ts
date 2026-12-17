@@ -137,7 +137,7 @@ export function runThemeRevealTransition(
 }
 
 /**
- * Runs a feathered SVG-blur wave transition from the clicked button for Light <-> Dark theme switches.
+ * Runs a feathered radial wave transition from the clicked button for Light <-> Dark theme switches.
  */
 export function runThemeModeTransition(
   origin: { x: number; y: number } | undefined,
@@ -152,40 +152,18 @@ export function runThemeModeTransition(
   const root = doc.documentElement;
   const x = origin?.x ?? window.innerWidth / 2;
   const y = origin?.y ?? window.innerHeight / 2;
-  const endRadius = Math.hypot(
-    Math.max(Math.abs(x), Math.abs(window.innerWidth - x)),
-    Math.max(Math.abs(y), Math.abs(window.innerHeight - y)),
-  );
-  const endSize = Math.ceil(endRadius * 4.2);
-
+  root.style.setProperty("--theme-wave-x", `${x}px`);
+  root.style.setProperty("--theme-wave-y", `${y}px`);
   root.setAttribute("data-theme-transition", "wave");
 
   const transition = doc.startViewTransition(() => {
     flushSync(update);
   });
 
-  transition.ready
-    .then(() => {
-      doc.documentElement.animate(
-        [
-          { maskSize: "0px 0px", maskPosition: `${x}px ${y}px` },
-          {
-            maskSize: `${endSize}px ${endSize}px`,
-            maskPosition: `${x - endSize / 2}px ${y - endSize / 2}px`,
-          },
-        ],
-        {
-          duration: 720,
-          easing: "cubic-bezier(0.4, 0, 0.2, 1)",
-          pseudoElement: "::view-transition-new(root)",
-          fill: "both",
-        },
-      );
-    })
-    .catch(() => {});
-
   transition.finished.finally(() => {
     root.removeAttribute("data-theme-transition");
+    root.style.removeProperty("--theme-wave-x");
+    root.style.removeProperty("--theme-wave-y");
   });
 }
 

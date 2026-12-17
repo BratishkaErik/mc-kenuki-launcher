@@ -14,9 +14,9 @@ import {
   SunMoon,
 } from "lucide-react";
 import {
-  AnchoredPopover,
+  ActionMenu,
+  ActionMenuItem,
   Button,
-  MenuItem,
   SectionCard,
   SegmentedControl,
   SettingRow,
@@ -101,7 +101,6 @@ export function SettingsView({
   onCheckUpdates,
   onOpenDevSimulator,
 }: SettingsViewProps) {
-  const [langOpen, setLangOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [reportCopied, setReportCopied] = useState(false);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
@@ -113,8 +112,6 @@ export function SettingsView({
   const handleVersionClick = useMultiClick(7, 1800, () => {
     onOpenDevSimulator?.();
   });
-  const langRef = useRef<HTMLDivElement | null>(null);
-  const langBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     setVisualTheme(settings.themeMode);
@@ -129,18 +126,6 @@ export function SettingsView({
       if (themeTimerRef.current !== null) window.clearTimeout(themeTimerRef.current);
       if (paletteTimerRef.current !== null) window.clearTimeout(paletteTimerRef.current);
     };
-  }, []);
-
-  useEffect(() => {
-    const onDocClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest("[data-popover-portal]")) return;
-      if (langRef.current && !langRef.current.contains(target)) {
-        setLangOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
   const currentLangLabel = LANGUAGE_OPTIONS.find((l) => l.code === lang)?.label ?? "English";
@@ -407,38 +392,35 @@ export function SettingsView({
           <span className="text-[13px] font-medium text-[var(--text-secondary)]">
             {labels.langTitle}
           </span>
-          <div ref={langRef} className="relative">
-            <Button
-              ref={langBtnRef}
-              variant="secondary"
-              size="sm"
-              onClick={() => setLangOpen((prev) => !prev)}
-            >
-              <Globe className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-              <span>{currentLangLabel}</span>
-              <ChevronDown
-                className={`h-3 w-3 text-[var(--text-secondary)] transition-transform duration-200 ${
-                  langOpen ? "rotate-180" : ""
-                }`}
-              />
-            </Button>
-
-            <AnchoredPopover open={langOpen} anchorRef={langBtnRef} className="min-w-[160px]">
-              {LANGUAGE_OPTIONS.map((opt) => (
-                <MenuItem
-                  key={opt.code}
-                  active={opt.code === lang}
-                  onClick={() => {
-                    onUpdate({ language: opt.code });
-                    setLangOpen(false);
-                  }}
-                  trailing={opt.code === lang ? <Check className="h-3.5 w-3.5 text-[var(--accent-text)]" /> : undefined}
-                >
-                  {opt.label}
-                </MenuItem>
-              ))}
-            </AnchoredPopover>
-          </div>
+          <ActionMenu
+            className="min-w-[160px]"
+            trigger={(open) => (
+              <Button variant="secondary" size="sm">
+                <Globe className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                <span>{currentLangLabel}</span>
+                <ChevronDown
+                  className={`h-3 w-3 text-[var(--text-secondary)] transition-transform duration-200 ${
+                    open ? "rotate-180" : ""
+                  }`}
+                />
+              </Button>
+            )}
+          >
+            {LANGUAGE_OPTIONS.map((opt) => (
+              <ActionMenuItem
+                key={opt.code}
+                active={opt.code === lang}
+                onSelect={() => onUpdate({ language: opt.code })}
+                trailing={
+                  opt.code === lang ? (
+                    <Check className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+                  ) : undefined
+                }
+              >
+                {opt.label}
+              </ActionMenuItem>
+            ))}
+          </ActionMenu>
         </div>
         </SectionCard>
       </div>
