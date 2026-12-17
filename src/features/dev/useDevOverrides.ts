@@ -66,9 +66,9 @@ export function useDevOverrides({
         url: "/?dev=1",
         title: "KenukiMC Dev Simulator",
         width: 360,
-        height: 470,
+        height: 550,
         minWidth: 320,
-        minHeight: 400,
+        minHeight: 510,
         resizable: true,
         alwaysOnTop: true,
       });

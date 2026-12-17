@@ -1,0 +1,101 @@
+.cta-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.cta-sheen::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-20deg);
+  transition: left 480ms var(--ease-out);
+  pointer-events: none;
+}
+
+.cta-sheen:hover::after {
+  left: 140%;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--win-border);
+  border-radius: 999px;
+}
+
+/* Predictable cross-theme range slider (avoids WebView2 accent-color track inversions) */
+.kenuki-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0%,
+    var(--accent) var(--range-pct, 50%),
+    var(--pill-bg) var(--range-pct, 50%),
+    var(--pill-bg) 100%
+  );
+  border: 1px solid var(--win-border);
+  outline: none;
+}
+
+.kenuki-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  border: 2px solid var(--win-bg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out);
+}
+
+.kenuki-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+@keyframes status-halo-pulse {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.1;
+    transform: scale(1.35);
+  }
+}
+
+.status-halo-pulse {
+  opacity: 0.24;
+  animation: status-halo-pulse 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-halo-pulse {
+    animation: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+::view-transition-old(page-stage),
+::view-transition-new(page-stage) {
+  animation-duration: 180ms;
+  animation-timing-function: var(--ease-out);
+}

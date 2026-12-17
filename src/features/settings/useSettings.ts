@@ -128,6 +128,27 @@ export function useSettings() {
     }
   }, []);
 
+  const openUiKitWindow = useCallback(async () => {
+    try {
+      const existing = await WebviewWindow.getByLabel("uikit-showcase");
+      if (existing) {
+        await existing.setFocus();
+        return;
+      }
+      new WebviewWindow("uikit-showcase", {
+        url: "/?uikit=1",
+        title: "KenukiMC UI Kit Showcase",
+        width: 1020,
+        height: 760,
+        resizable: true,
+        maximizable: true,
+      });
+    } catch {
+      // Fallback for plain Vite browser preview
+      window.open("/?uikit=1", "_blank", "noopener");
+    }
+  }, []);
+
   return {
     settings,
     lang,
@@ -136,5 +157,6 @@ export function useSettings() {
     updateSettings,
     markLaunchedAt,
     openSettingsWindow,
+    openUiKitWindow,
   };
 }

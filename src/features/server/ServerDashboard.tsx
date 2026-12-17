@@ -1,6 +1,7 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { RefreshCw } from "lucide-react";
 import { motion } from "motion/react";
+import { Button, Surface } from "../../components/ui";
 import { BLUEMAP_URL, SITE_HOST, SITE_URL, skinUrlForUuid } from "../../config";
 import { LangCode } from "../../i18n";
 import { NewsItem, ServerStatus } from "../../types";
@@ -64,123 +65,146 @@ export function ServerDashboard({
       <div className="grid min-h-0 flex-1 grid-cols-[1.06fr_1fr] gap-4">
         {/* Left Column */}
         <div className="flex min-h-0 flex-col gap-4">
-          {/* Server Card */}
-          <div
-            className={`glass-card flex flex-col gap-3 rounded-2xl p-4 transition-opacity duration-200 ${
+          {/* Server Card (two-tier framed layout with CTA) */}
+          <Surface
+            elevation={2}
+            radius="card"
+            glow
+            className={`transition-opacity duration-200 ${
               status && !status.online ? "opacity-85" : ""
             }`}
+            contentClassName="flex flex-col gap-2.5 p-3.5"
           >
-            <div>
-              <div className="text-[20px] font-bold leading-7 tracking-tight text-[var(--text-primary)]">
-                {SITE_HOST}
-              </div>
-              <div className="mt-1 flex items-center text-[13px] text-[var(--text-secondary)]">
-                {status?.online ? (
-                  <span className="ot-id">
-                    Minecraft {status.minecraftVersion}{" "}
-                    <span className="text-[var(--text-muted)]">/ NeoForge</span>
-                  </span>
-                ) : (
-                  <span className="text-[var(--text-secondary)]">
-                    {labels.serverOfflineSub}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-0.5">
+            {/* Top Status Row */}
+            <div className="flex items-center justify-between gap-2 px-0.5">
               {status?.online ? (
-                <>
-                  <div
-                    className="flex items-center gap-2 text-[13px] font-semibold"
-                    style={{ color: "var(--status-ok-text)" }}
+                <div
+                  className="flex items-center gap-2 text-[12px] font-semibold"
+                  style={{ color: "var(--status-ok-text)" }}
+                >
+                  <span
+                    className="relative flex h-2 w-2 items-center justify-center"
+                    aria-hidden="true"
                   >
                     <span
-                      className="relative flex h-2 w-2 items-center justify-center"
-                      aria-hidden="true"
-                    >
-                      <span
-                        className="status-halo-pulse absolute inset-[-3px] rounded-full"
-                        style={{ backgroundColor: "var(--status-ok-text)" }}
-                      />
-                      <span
-                        className="relative h-1.5 w-1.5 rounded-full"
-                        style={{ backgroundColor: "var(--status-ok-text)" }}
-                      />
-                    </span>
-                    <span>{labels.serverOnlineStatus}</span>
-                  </div>
-                  <div className="flex items-center gap-4 text-[13px] leading-5 font-medium text-[var(--text-secondary)]">
-                    <button
-                      type="button"
-                      onClick={() => void openUrl(BLUEMAP_URL)}
-                      className="group inline-flex items-center gap-0.5 transition-colors hover:text-[var(--accent-text)]"
-                    >
-                      <span>{labels.worldMap}</span>
-                      <span className="inline-block transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                        ↗
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void openUrl(SITE_URL)}
-                      className="group inline-flex items-center gap-0.5 transition-colors hover:text-[var(--accent-text)]"
-                    >
-                      <span>{labels.portal}</span>
-                      <span className="inline-block transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                        ↗
-                      </span>
-                    </button>
-                  </div>
-                </>
+                      className="status-halo-pulse absolute inset-[-3px] rounded-full"
+                      style={{ backgroundColor: "var(--status-ok-text)" }}
+                    />
+                    <span
+                      className="relative h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: "var(--status-ok-text)" }}
+                    />
+                  </span>
+                  <span>{labels.serverOnlineStatus}</span>
+                </div>
               ) : (
-                <>
-                  <div
-                    className={`flex items-center gap-2 text-[13px] font-semibold ${
-                      isServerStopped ? "text-[var(--text-muted)]" : ""
+                <div
+                  className={`flex items-center gap-2 text-[12px] font-semibold ${
+                    isServerStopped ? "text-[var(--text-muted)]" : ""
+                  }`}
+                  style={
+                    isServerStopped
+                      ? undefined
+                      : { color: "var(--status-warn-text)" }
+                  }
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isServerStopped ? "bg-[var(--text-muted)]" : ""
                     }`}
                     style={
                       isServerStopped
                         ? undefined
-                        : { color: "var(--status-warn-text)" }
+                        : { backgroundColor: "var(--status-warn-text)" }
                     }
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        isServerStopped ? "bg-[var(--text-muted)]" : ""
-                      }`}
-                      style={
-                        isServerStopped
-                          ? undefined
-                          : { backgroundColor: "var(--status-warn-text)" }
-                      }
-                      aria-hidden="true"
-                    />
-                    <span>
-                      {isServerStopped
-                        ? labels.serverStatusOffline
-                        : labels.serverOffline}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onRetryStatus}
-                    className="group inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-bg)] hover:text-[var(--text-primary)]"
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${
-                        statusChecking ? "animate-spin" : "group-hover:rotate-90"
-                      }`}
-                    />
-                    <span>{labels.retry}</span>
-                  </button>
-                </>
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {isServerStopped
+                      ? labels.serverStatusOffline
+                      : labels.serverOffline}
+                  </span>
+                </div>
               )}
+
+              <span className="ot-badge rounded bg-[var(--pill-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
+                {status?.online ? `NEOFORGE ${status.minecraftVersion}` : "OFFLINE"}
+              </span>
             </div>
-          </div>
+
+            {/* Nested Inner Server Tile with CTA */}
+            <Surface
+              elevation={0}
+              radius="track"
+              contentClassName="flex items-center justify-between gap-3 p-3"
+            >
+              <div className="min-w-0">
+                <div className="truncate text-[18px] font-bold leading-6 tracking-tight text-[var(--text-primary)]">
+                  {SITE_HOST}
+                </div>
+                <div className="mt-0.5 truncate text-[12px] text-[var(--text-secondary)]">
+                  {status?.online ? (
+                    <span className="ot-id">
+                      Minecraft {status.minecraftVersion}
+                    </span>
+                  ) : (
+                    labels.serverOfflineSub
+                  )}
+                </div>
+              </div>
+
+              {status?.online ? (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void openUrl(SITE_URL)}
+                    className="group px-2.5"
+                  >
+                    <span>{labels.portal}</span>
+                    <span className="inline-block transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                      ↗
+                    </span>
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    sheen
+                    onClick={() => void openUrl(BLUEMAP_URL)}
+                    className="group"
+                  >
+                    <span>{labels.worldMap}</span>
+                    <span className="inline-block transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                      ↗
+                    </span>
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={onRetryStatus}
+                  className="group shrink-0"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${
+                      statusChecking ? "animate-spin" : "group-hover:rotate-90"
+                    }`}
+                  />
+                  <span>{labels.retry}</span>
+                </Button>
+              )}
+            </Surface>
+          </Surface>
 
           {/* Adaptive Players Card */}
-          <div className="glass-card flex min-h-0 flex-1 flex-col gap-3 rounded-2xl p-4">
+          <Surface
+            elevation={2}
+            radius="card"
+            glow
+            className="flex min-h-0 flex-1 flex-col"
+            contentClassName="flex min-h-0 flex-1 flex-col gap-3 p-4"
+          >
             <div className="flex items-center justify-between">
               <span className="text-[14px] font-semibold text-[var(--text-primary)]">
                 {labels.nowPlaying}
@@ -203,7 +227,7 @@ export function ServerDashboard({
                     key={p.uuid}
                     className="inline-flex items-center gap-2 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--text-primary)]"
                   >
-                    <span className="shrink-0 rounded-[4px] shadow-[0_2px_6px_rgba(0,0,0,0.32)] ring-1 ring-white/15">
+                    <span className="inline-flex shrink-0 overflow-hidden rounded-[4px] shadow-[0_2px_6px_rgba(0,0,0,0.32)] ring-1 ring-white/15">
                       <SkinHead
                         username={p.username}
                         skinUrl={p.skinUrl ?? skinUrlForUuid(p.uuid)}
@@ -236,11 +260,17 @@ export function ServerDashboard({
                 )}
               </div>
             )}
-          </div>
+          </Surface>
         </div>
 
         {/* Right Column: News & Updates */}
-        <div className="glass-card flex min-h-0 flex-col rounded-2xl p-4">
+        <Surface
+          elevation={2}
+          radius="card"
+          glow
+          className="flex min-h-0 flex-col"
+          contentClassName="flex min-h-0 flex-1 flex-col p-4"
+        >
           <h2 className="mb-2 text-[14px] font-semibold text-[var(--text-primary)]">
             {labels.newsHeading}
           </h2>
@@ -278,7 +308,7 @@ export function ServerDashboard({
               ))
             )}
           </div>
-        </div>
+        </Surface>
       </div>
     </motion.section>
   );

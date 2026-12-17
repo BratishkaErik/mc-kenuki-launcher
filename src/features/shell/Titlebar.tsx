@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ArrowDownToLine, ChevronDown, Globe, LogOut, Minus, Settings, User, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
+import { AnchoredPopover, MenuItem } from "../../components/ui";
 import { PROFILE_URL } from "../../config";
 import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
 import { LauncherSession, LauncherUpdateInfo } from "../../types";
@@ -43,10 +44,15 @@ export function Titlebar({
   const [langOpen, setLangOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const langBtnRef = useRef<HTMLButtonElement | null>(null);
+  const profileBtnRef = useRef<HTMLButtonElement | null>(null);
+  const updateBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[data-popover-portal]")) return;
+      if (menuRef.current && !menuRef.current.contains(target)) {
         setProfileOpen(false);
         setLangOpen(false);
         setUpdateOpen(false);
@@ -108,6 +114,7 @@ export function Titlebar({
         {screen === "login" && (
           <div className="relative">
             <button
+              ref={langBtnRef}
               type="button"
               onClick={() => {
                 setProfileOpen(false);
@@ -121,36 +128,20 @@ export function Titlebar({
               <ChevronDown className="h-3 w-3 text-[var(--text-secondary)]" />
             </button>
 
-            <AnimatePresence>
-              {langOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                  transition={{ type: "spring", stiffness: 420, damping: 30 }}
-                  className="absolute right-0 top-[calc(100%+8px)] z-50 min-w-[160px] rounded-xl border border-[var(--win-border)] p-1.5 shadow-2xl"
-                  style={{ background: "var(--win-popover)" }}
+            <AnchoredPopover open={langOpen} anchorRef={langBtnRef} className="min-w-[160px]">
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <MenuItem
+                  key={opt.code}
+                  active={opt.code === lang}
+                  onClick={() => {
+                    onChangeLang(opt.code);
+                    setLangOpen(false);
+                  }}
                 >
-                  {LANGUAGE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.code}
-                      type="button"
-                      onClick={() => {
-                        onChangeLang(opt.code);
-                        setLangOpen(false);
-                      }}
-                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--pill-hover)] ${
-                        opt.code === lang
-                          ? "font-semibold text-[var(--accent-text)]"
-                          : "text-[var(--text-primary)]"
-                      }`}
-                    >
-                      <span>{opt.label}</span>
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  {opt.label}
+                </MenuItem>
+              ))}
+            </AnchoredPopover>
           </div>
         )}
 
@@ -159,6 +150,7 @@ export function Titlebar({
           <>
             <div className="relative">
               <button
+                ref={profileBtnRef}
                 type="button"
                 onClick={() => {
                   setLangOpen(false);
@@ -180,45 +172,28 @@ export function Titlebar({
                 />
               </button>
 
-              <AnimatePresence>
-                {profileOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                    transition={{ type: "spring", stiffness: 420, damping: 30 }}
-                    className="absolute right-0 top-[calc(100%+8px)] z-50 min-w-[196px] rounded-xl border border-[var(--win-border)] p-1.5 shadow-2xl"
-                    style={{ background: "var(--win-popover)" }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileOpen(false);
-                        void openUrl(PROFILE_URL);
-                      }}
-                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--pill-hover)]"
-                    >
-                      <span className="flex items-center gap-2">
-                        <User className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-                        <span>{labels.profileOnSite}</span>
-                      </span>
-                      <span className="text-[11px] text-[var(--text-muted)]">↗</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileOpen(false);
-                        onLogout();
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--pill-hover)]"
-                      style={{ color: "var(--status-danger-text)" }}
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                      <span>{labels.signOut}</span>
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <AnchoredPopover open={profileOpen} anchorRef={profileBtnRef} className="min-w-[196px]">
+                <MenuItem
+                  icon={<User className="h-3.5 w-3.5 text-[var(--text-secondary)]" />}
+                  trailing={<span className="text-[11px] text-[var(--text-muted)]">↗</span>}
+                  onClick={() => {
+                    setProfileOpen(false);
+                    void openUrl(PROFILE_URL);
+                  }}
+                >
+                  {labels.profileOnSite}
+                </MenuItem>
+                <MenuItem
+                  tone="danger"
+                  icon={<LogOut className="h-3.5 w-3.5" />}
+                  onClick={() => {
+                    setProfileOpen(false);
+                    onLogout();
+                  }}
+                >
+                  {labels.signOut}
+                </MenuItem>
+              </AnchoredPopover>
             </div>
 
             <button
@@ -253,6 +228,7 @@ export function Titlebar({
         {availableUpdate && (
           <div className="relative">
             <button
+              ref={updateBtnRef}
               type="button"
               onClick={() => {
                 setProfileOpen(false);
@@ -278,36 +254,25 @@ export function Titlebar({
               />
             </button>
 
-            <AnimatePresence>
-              {updateOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                  transition={{ type: "spring", stiffness: 420, damping: 30 }}
-                  className="absolute right-0 top-[calc(100%+8px)] z-50 w-[230px] rounded-xl border border-[var(--win-border)] p-3 shadow-2xl"
-                  style={{ background: "var(--win-popover)" }}
-                >
-                  <div className="text-[13px] font-bold text-[var(--text-primary)]">
-                    {labels.updateAvailable(availableUpdate.version)}
-                  </div>
-                  <button
-                    type="button"
-                    disabled={updateProgress !== null}
-                    onClick={onInstallUpdate}
-                    className="cta-sheen mt-3 w-full rounded-lg px-3 py-1.5 text-[13px] leading-5 font-bold transition-all hover:brightness-110 disabled:opacity-70"
-                    style={{
-                      background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
-                      color: "var(--accent-ink)",
-                    }}
-                  >
-                    {updateProgress !== null
-                      ? labels.updateDownloading(updateProgress)
-                      : labels.updateInstall}
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <AnchoredPopover open={updateOpen} anchorRef={updateBtnRef} className="w-[230px]" contentClassName="p-3">
+              <div className="text-[13px] font-bold text-[var(--text-primary)]">
+                {labels.updateAvailable(availableUpdate.version)}
+              </div>
+              <button
+                type="button"
+                disabled={updateProgress !== null}
+                onClick={onInstallUpdate}
+                className="cta-sheen mt-3 w-full rounded-[var(--radius-control)] px-3 py-1.5 text-[13px] leading-5 font-bold transition-all hover:brightness-110 disabled:opacity-70"
+                style={{
+                  background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
+                  color: "var(--accent-ink)",
+                }}
+              >
+                {updateProgress !== null
+                  ? labels.updateDownloading(updateProgress)
+                  : labels.updateInstall}
+              </button>
+            </AnchoredPopover>
           </div>
         )}
 

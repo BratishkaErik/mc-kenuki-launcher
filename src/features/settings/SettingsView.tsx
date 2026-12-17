@@ -15,6 +15,7 @@ import {
   SunMoon,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { MenuItem, SegmentedControl, Surface } from "../../components/ui";
 import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
 import { LauncherSession, LauncherSettings } from "../../types";
 
@@ -131,19 +132,8 @@ export function SettingsView({
     setTimeout(() => setReportCopied(false), 1800);
   };
 
-  return (
-    <motion.section
-      initial={isStandalone ? false : { opacity: 0, scale: 0.98, y: 10 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.98, y: 10 }}
-      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-      className={`flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto ${
-        isStandalone
-          ? "h-screen p-5 pr-4 text-[var(--text-primary)]"
-          : "rounded-2xl border border-[var(--win-border)] p-4 shadow-2xl backdrop-blur-2xl"
-      }`}
-      style={{ background: "var(--win-popover)" }}
-    >
+  const innerContent = (
+    <>
       {!isStandalone && (
         <div className="flex items-center justify-between">
           <button
@@ -168,11 +158,11 @@ export function SettingsView({
         </div>
       )}
 
-      {/* Two-group layout with a single hairline divider strictly between sections */}
-      <div className="flex flex-col gap-4 pt-1">
-        {/* Group 1: Game */}
-        <div className="flex flex-col gap-3">
-          <h3 className="text-[16px] font-bold leading-6 tracking-tight text-[var(--text-primary)]">
+      {/* Two-card page layout (matches both embedded page and standalone window) */}
+      <div className="flex flex-col gap-3.5 pb-2">
+        {/* Card 1: Game */}
+        <Surface elevation={2} radius="card" glow contentClassName="flex flex-col gap-3 p-4">
+          <h3 className="text-[15px] font-bold leading-5 tracking-tight text-[var(--text-primary)]">
             {labels.settingsGroupGame}
           </h3>
           <div className="flex flex-col gap-2">
@@ -185,33 +175,15 @@ export function SettingsView({
                   {(settings.ramMb / 1024).toFixed(1)} ГБ
                 </span>
               </div>
-              <div className="inline-flex gap-1 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] p-1">
-                {RAM_PRESETS.map((p) => {
-                  const active = settings.ramMb === p.mb;
-                  return (
-                    <motion.button
-                      key={p.mb}
-                      type="button"
-                      whileTap={{ scale: 0.96 }}
-                      onClick={() => onUpdate({ ramMb: p.mb })}
-                      className={`relative rounded-lg px-2.5 py-1 text-[13px] font-semibold transition-colors duration-150 ${
-                        active
-                          ? "text-[var(--text-primary)]"
-                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId={`ram-pill-${isStandalone ? "win" : "main"}`}
-                          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                          className="segment-pill-active absolute inset-0 rounded-lg border"
-                        />
-                      )}
-                      <span className="relative z-10">{p.label}</span>
-                    </motion.button>
-                  );
-                })}
-              </div>
+              <SegmentedControl
+                ariaLabel="RAM"
+                size="md"
+                tone="neutral"
+                layoutId={`ram-pill-${isStandalone ? "win" : "main"}`}
+                value={settings.ramMb}
+                onChange={(mb) => onUpdate({ ramMb: mb })}
+                options={RAM_PRESETS.map((p) => ({ id: p.mb, label: p.label }))}
+              />
             </div>
             {(() => {
             const ramPct = Math.max(0, Math.min(100, ((settings.ramMb - 2048) / (16384 - 2048)) * 100));
@@ -335,59 +307,44 @@ export function SettingsView({
               />
             </button>
           </div>
-        </div>
+        </Surface>
 
-        {/* Group 2: Interface */}
-        <div className="flex flex-col gap-3 border-t border-[var(--win-border)] pt-4">
-          <h3 className="text-[16px] font-bold leading-6 tracking-tight text-[var(--text-primary)]">
+        {/* Card 2: Interface */}
+        <Surface elevation={2} radius="card" glow contentClassName="flex flex-col gap-3 p-4">
+          <h3 className="text-[15px] font-bold leading-5 tracking-tight text-[var(--text-primary)]">
             {labels.settingsGroupAppearance}
           </h3>
           <div className="flex items-center justify-between">
             <span className="text-[13px] font-medium text-[var(--text-secondary)]">
               {labels.themeTitle}
           </span>
-          <div className="flex gap-1 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] p-1">
-            {(
-              [
-                { mode: "auto", text: labels.themeAuto, Icon: SunMoon },
-                { mode: "dark", text: labels.themeDark, Icon: Moon },
-                { mode: "light", text: labels.themeLight, Icon: Sun },
-              ] as const
-            ).map(({ mode, text, Icon }) => {
-              const active = settings.themeMode === mode;
-              return (
-                <motion.button
-                  key={mode}
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  onClick={() => onUpdate({ themeMode: mode })}
-                  className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-semibold transition-colors duration-150 ${
-                    active
-                      ? "text-[var(--text-primary)]"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId={`theme-pill-${isStandalone ? "win" : "main"}`}
-                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                      className="segment-pill-active absolute inset-0 rounded-lg border"
-                    />
-                  )}
-                  <Icon className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="relative z-10">{text}</span>
-                </motion.button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            ariaLabel={labels.themeTitle}
+            size="md"
+            tone="neutral"
+            layoutId={`theme-pill-${isStandalone ? "win" : "main"}`}
+            value={settings.themeMode}
+            onChange={(mode) => onUpdate({ themeMode: mode })}
+            options={[
+              { id: "auto", label: labels.themeAuto, icon: <SunMoon className="h-3.5 w-3.5" aria-hidden="true" /> },
+              { id: "dark", label: labels.themeDark, icon: <Moon className="h-3.5 w-3.5" aria-hidden="true" /> },
+              { id: "light", label: labels.themeLight, icon: <Sun className="h-3.5 w-3.5" aria-hidden="true" /> },
+            ]}
+          />
         </div>
 
         <div className="flex items-center justify-between">
           <span className="text-[13px] font-medium text-[var(--text-secondary)]">
             {labels.paletteTitle}
           </span>
-          <div className="flex gap-1 rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] p-1">
-            {(
+          <SegmentedControl
+            ariaLabel={labels.paletteTitle}
+            size="md"
+            tone="neutral"
+            layoutId={`palette-pill-${isStandalone ? "win" : "main"}`}
+            value={settings.paletteMode}
+            onChange={(mode) => onUpdate({ paletteMode: mode })}
+            options={(
               [
                 {
                   mode: "auto",
@@ -416,27 +373,12 @@ export function SettingsView({
               ] as const
             ).map(({ mode, text, orb, glow }) => {
               const active = settings.paletteMode === mode;
-              return (
-                <motion.button
-                  key={mode}
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  onClick={() => onUpdate({ paletteMode: mode })}
-                  className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-semibold transition-colors duration-150 ${
-                    active
-                      ? "text-[var(--text-primary)]"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId={`palette-pill-${isStandalone ? "win" : "main"}`}
-                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                      className="segment-pill-active absolute inset-0 rounded-lg border"
-                    />
-                  )}
+              return {
+                id: mode,
+                label: text,
+                icon: (
                   <span
-                    className={`relative z-10 h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200 ${
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200 ${
                       active ? "scale-110" : "opacity-85"
                     }`}
                     style={{
@@ -445,11 +387,10 @@ export function SettingsView({
                     }}
                     aria-hidden="true"
                   />
-                  <span className="relative z-10">{text}</span>
-                </motion.button>
-              );
+                ),
+              };
             })}
-          </div>
+          />
         </div>
 
         <div className="flex items-center justify-between">
@@ -474,37 +415,33 @@ export function SettingsView({
             <AnimatePresence>
               {langOpen && (
                 <motion.div
-                  initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                  initial={{ y: 6, scale: 0.96 }}
+                  animate={{ y: 0, scale: 1 }}
+                  exit={{ y: 4, scale: 0.97 }}
                   transition={{ type: "spring", stiffness: 420, damping: 30 }}
-                  className="absolute bottom-[calc(100%+8px)] right-0 z-50 min-w-[160px] rounded-xl border border-[var(--win-border)] p-1.5 shadow-2xl"
-                  style={{ background: "var(--win-popover)" }}
+                  className="absolute bottom-[calc(100%+8px)] right-0 z-50 min-w-[160px]"
                 >
+                  <Surface elevation={3} radius="card" glow contentClassName="p-1.5">
                   {LANGUAGE_OPTIONS.map((opt) => (
-                    <button
+                    <MenuItem
                       key={opt.code}
-                      type="button"
+                      active={opt.code === lang}
                       onClick={() => {
                         onUpdate({ language: opt.code });
                         setLangOpen(false);
                       }}
-                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--pill-hover)] ${
-                        opt.code === lang
-                          ? "font-semibold text-[var(--text-primary)]"
-                          : "text-[var(--text-secondary)]"
-                      }`}
+                      trailing={opt.code === lang ? <Check className="h-3.5 w-3.5 text-[var(--accent-text)]" /> : undefined}
                     >
-                      <span>{opt.label}</span>
-                      {opt.code === lang && <Check className="h-3.5 w-3.5 text-[var(--accent-text)]" />}
-                    </button>
+                      {opt.label}
+                    </MenuItem>
                   ))}
+                  </Surface>
                 </motion.div>
               )}
             </AnimatePresence>
           </div>
         </div>
-      </div>
+      </Surface>
       </div>
 
       {/* Quiet Footer (account ID + version/updates) */}
@@ -596,6 +533,26 @@ export function SettingsView({
             </div>
           </div>
       </div>
-    </motion.section>
+    </>
+  );
+
+  if (isStandalone) {
+    return (
+      <section
+        className="flex h-screen min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5 pr-4 text-[var(--text-primary)]"
+        style={{
+          background:
+            "radial-gradient(75% 45% at 20% 0%, rgba(var(--accent-rgb), 0.16), transparent 70%), var(--win-bg)",
+        }}
+      >
+        {innerContent}
+      </section>
+    );
+  }
+
+  return (
+    <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+      {innerContent}
+    </section>
   );
 }

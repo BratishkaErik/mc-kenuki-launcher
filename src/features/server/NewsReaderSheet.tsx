@@ -1,6 +1,7 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { motion } from "motion/react";
+import { Surface } from "../../components/ui/Surface";
 import { LangCode } from "../../i18n";
 import { NewsItem } from "../../types";
 import { formatNewsDate } from "../../utils/dateFormat";
@@ -27,9 +28,15 @@ export function NewsReaderSheet({ item, lang, labels, onBack }: NewsReaderSheetP
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98, y: 10 }}
       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-2xl border border-[var(--win-border)] p-5 shadow-2xl backdrop-blur-2xl"
-      style={{ background: "var(--win-popover)" }}
+      className="flex min-h-0 flex-1 flex-col"
     >
+      <Surface
+        elevation={4}
+        radius="modal"
+        glow
+        className="flex min-h-0 flex-1 flex-col"
+        contentClassName="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5"
+      >
       <div className="flex items-center justify-between border-b border-[var(--win-border)] pb-3">
         <button
           type="button"
@@ -73,6 +80,7 @@ export function NewsReaderSheet({ item, lang, labels, onBack }: NewsReaderSheetP
           ))}
         </div>
       </article>
+      </Surface>
     </motion.section>
   );
 }

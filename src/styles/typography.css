@@ -1,0 +1,42 @@
+html,
+body,
+#root {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-feature-settings: "kern" 1, "liga" 1;
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--win-bg);
+  color: var(--text-primary);
+  transition: background-color 180ms var(--ease-out), color 150ms var(--ease-out);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+img,
+svg {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
+.select-text {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-badge {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "case" 1, "tnum" 1;
+}
+
+.ot-id {
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "tnum" 1, "zero" 1;
+}

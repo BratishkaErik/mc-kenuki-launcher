@@ -3,12 +3,14 @@ import {
   ArrowDownCircle,
   Bug,
   ExternalLink,
+  Layers,
   Layout,
   Play,
-  RotateCcw,
   Server,
   Users,
 } from "lucide-react";
+import { Button } from "../../components/ui/Button";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 
 export interface DevSimState {
   enabled: boolean;
@@ -46,38 +48,28 @@ function OptionGroup<T extends string | number>({
   onChange: (next: T) => void;
 }) {
   return (
-    <div className={`flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0 transition-opacity ${disabled ? "pointer-events-none opacity-40" : ""}`}>
+    <div className={`flex flex-col gap-1.5 py-2 first:pt-0 last:pb-0 transition-opacity ${disabled ? "pointer-events-none opacity-40" : ""}`}>
       <div className="flex items-center gap-2 text-[12px] font-semibold leading-4 text-[var(--text-secondary)]">
         <Icon className="h-3.5 w-3.5 text-[var(--accent-text)]" />
         <span>{label}</span>
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {options.map((opt) => {
-          const active = value === opt.id;
-          return (
-            <button
-              key={String(opt.id)}
-              type="button"
-              onClick={() => onChange(opt.id)}
-              className={`rounded-lg px-2.5 py-1 text-[12px] font-medium leading-4 transition-colors ${
-                active
-                  ? "bg-[rgba(var(--accent-rgb),0.18)] text-[var(--accent-text)] ring-1 ring-[rgba(var(--accent-rgb),0.45)]"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--pill-bg)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
+      <SegmentedControl
+        ariaLabel={label}
+        options={options}
+        value={value}
+        disabled={disabled}
+        onChange={onChange}
+      />
     </div>
   );
 }
 
 export function DevSimulatorWindow({
   onOpenSettingsWindow,
+  onOpenUiKitWindow,
 }: {
   onOpenSettingsWindow: () => void;
+  onOpenUiKitWindow: () => void;
 }) {
   const [state, setState] = useState<DevSimState>(DEFAULT_DEV_SIM_STATE);
 
@@ -100,32 +92,29 @@ export function DevSimulatorWindow({
   const isOnline = state.server === "online";
 
   return (
-    <div className="flex h-screen w-screen flex-col justify-between gap-4 overflow-y-auto bg-[var(--win-bg)] p-4 text-[var(--text-primary)] select-none">
-      <div className="flex flex-col gap-4">
+    <div
+      className="flex h-screen w-screen flex-col justify-between gap-3 overflow-y-auto p-3.5 text-[var(--text-primary)] select-none"
+      style={{
+        background:
+          "radial-gradient(75% 45% at 20% 0%, rgba(var(--accent-rgb), 0.16), transparent 70%), var(--elev-standalone-bg)",
+      }}
+    >
+      <div className="flex flex-col gap-3">
         {/* Header & Mode Switch */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[14px] font-bold leading-5">
             <Bug className="h-4 w-4 text-[var(--accent-text)]" />
             <span>Dev Simulator</span>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              broadcast(
-                state.enabled
-                  ? { ...state, enabled: false }
-                  : { ...state, enabled: true },
-              )
-            }
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-semibold leading-4 transition-colors ${
-              state.enabled
-                ? "bg-[rgba(var(--accent-rgb),0.18)] text-[var(--accent-text)]"
-                : "text-[var(--text-secondary)] hover:bg-[var(--pill-bg)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            {state.enabled && <RotateCcw className="h-3 w-3" />}
-            <span>{state.enabled ? "Симуляция" : "Реальный режим"}</span>
-          </button>
+          <SegmentedControl
+            ariaLabel="Режим Dev Simulator"
+            value={state.enabled ? "sim" : "real"}
+            onChange={(mode) => broadcast({ ...state, enabled: mode === "sim" })}
+            options={[
+              { id: "real", label: "Реал" },
+              { id: "sim", label: "Симуляция" },
+            ]}
+          />
         </div>
 
         {/* Orthogonal Controls */}
@@ -195,15 +184,17 @@ export function DevSimulatorWindow({
         </div>
       </div>
 
-      {/* Footer action */}
-      <button
-        type="button"
-        onClick={onOpenSettingsWindow}
-        className="flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12px] font-semibold leading-4 text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-bg)] hover:text-[var(--text-primary)]"
-      >
-        <span>Настройки в отдельном окне</span>
-        <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-text)]" />
-      </button>
+      {/* Footer actions */}
+      <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-[var(--win-border)] pt-3">
+        <Button variant="secondary" size="sm" onClick={onOpenSettingsWindow}>
+          <span>Настройки</span>
+          <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+        </Button>
+        <Button variant="secondary" size="sm" onClick={onOpenUiKitWindow}>
+          <Layers className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+          <span>UI Kit</span>
+        </Button>
+      </div>
     </div>
   );
 }

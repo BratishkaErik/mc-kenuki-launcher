@@ -4,6 +4,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useAuth } from "./features/auth/useAuth";
 import { LoginView } from "./features/auth/LoginView";
 import { DevSimulatorWindow } from "./features/dev/DevSimulator";
+import { UiKitShowcaseWindow } from "./features/dev/UiKitShowcase";
 import { useDevOverrides } from "./features/dev/useDevOverrides";
 import { LaunchDock } from "./features/launch/LaunchDock";
 import { useLaunch } from "./features/launch/useLaunch";
@@ -30,6 +31,10 @@ export default function App() {
     import.meta.env.DEV &&
     typeof window !== "undefined" &&
     window.location.search.includes("dev=1");
+  const isUiKitWindow =
+    import.meta.env.DEV &&
+    typeof window !== "undefined" &&
+    window.location.search.includes("uikit=1");
   const isSettingsWindow =
     typeof window !== "undefined" && window.location.search.includes("settings=1");
 
@@ -40,6 +45,7 @@ export default function App() {
     updateSettings,
     markLaunchedAt,
     openSettingsWindow,
+    openUiKitWindow,
   } = useSettings();
   const t = useLauncherCopy(lang);
 
@@ -123,10 +129,21 @@ export default function App() {
     onScenarioChange: handleCloseSettings,
   });
 
+  if (isUiKitWindow) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <UiKitShowcaseWindow />
+      </MotionConfig>
+    );
+  }
+
   if (isDevWindow) {
     return (
       <MotionConfig reducedMotion="user">
-        <DevSimulatorWindow onOpenSettingsWindow={() => void openSettingsWindow()} />
+        <DevSimulatorWindow
+          onOpenSettingsWindow={() => void openSettingsWindow()}
+          onOpenUiKitWindow={() => void openUiKitWindow()}
+        />
       </MotionConfig>
     );
   }
@@ -223,11 +240,17 @@ export default function App() {
         />
 
         <div className="relative flex min-h-0 flex-1 flex-col">
-          <main className="relative z-10 flex min-h-0 flex-1 flex-col px-6 pb-4 pt-1">
-            <AnimatePresence mode="wait">
-              {currentScreen === "login" && (
+          <AnimatePresence mode="popLayout" initial={false}>
+            {currentScreen === "login" && (
+              <motion.main
+                key="login"
+                initial={{ opacity: 0, scale: 0.985 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.985 }}
+                transition={{ duration: 0.17, ease: [0.22, 1, 0.36, 1] }}
+                className="relative z-10 flex min-h-0 flex-1 flex-col px-6 pb-4 pt-1"
+              >
                 <LoginView
-                  key="login"
                   busy={effectiveBusy}
                   status={effectiveStatus}
                   error={effectiveError}
@@ -235,98 +258,68 @@ export default function App() {
                   onLogin={() => void login()}
                   onCancel={cancelLogin}
                 />
-              )}
-
-              {currentScreen === "main" && (
-                <ServerDashboard
-                  key="main"
-                  skipEnterAnim={hasSessionHint}
-                  status={effectiveStatus}
-                  statusChecking={statusChecking}
-                  apiReachable={effectiveApiReachable}
-                  news={news}
-                  lang={lang}
-                  labels={t}
-                  onRetryStatus={refreshAll}
-                  onSelectNews={(item) => setSelectedNews(item)}
-                />
-              )}
-            </AnimatePresence>
-          </main>
-
-          {currentScreen === "main" && (
-            <LaunchDock
-              busy={effectiveBusy}
-              gameRunning={effectiveGameRunning}
-              stoppingGame={stoppingGame}
-              serverOnline={Boolean(effectiveStatus?.online)}
-              apiReachable={effectiveApiReachable || Boolean(effectiveStatus)}
-              hasOfflineClient={hasOffline || (devActive && devState.server === "unreachable")}
-              lastLaunchedAt={settings.lastLaunchedAt}
-              lang={lang}
-              progress={effectiveProgress}
-              error={effectiveError}
-              lastGameCrashed={effectiveLastGameCrashed}
-              crashDiagnosis={effectiveCrashDiagnosis}
-              currentRamMb={settings.ramMb}
-              labels={t}
-              onPlay={(connect) => void play(settings.ramMb, connect)}
-              onStopGame={() => void stopGame()}
-              onInstallClient={() => void verifyFiles()}
-              onRepairRetry={() => void play(settings.ramMb, Boolean(effectiveStatus?.online))}
-              onIncreaseRamAndLaunch={(nextRamMb) => {
-                updateSettings({ ramMb: nextRamMb });
-                void play(nextRamMb, Boolean(effectiveStatus?.online));
-              }}
-              onOpenLogsDir={() => void openLogsDir()}
-              onDismissError={clearLaunchError}
-            />
-          )}
-
-          {/* News Reader Overlay Sheet */}
-          <AnimatePresence>
-            {selectedNews && (
-              <div className="absolute inset-0 z-30 flex flex-col bg-black/28 px-6 pb-4 pt-1 backdrop-blur-[3px]">
-                <NewsReaderSheet
-                  item={selectedNews}
-                  lang={lang}
-                  labels={t}
-                  onBack={() => setSelectedNews(null)}
-                />
-              </div>
+              </motion.main>
             )}
-          </AnimatePresence>
 
-          {/* Pre-warmed Settings Overlay Sheet (keeps frosted blur with zero first-open stutter) */}
-          {effectiveSession && (
-            <motion.div
-              initial={false}
-              animate={showSettings ? "open" : "closed"}
-              variants={{
-                open: {
-                  opacity: 1,
-                  visibility: "visible",
-                  pointerEvents: "auto" as const,
-                },
-                closed: {
-                  opacity: 0,
-                  pointerEvents: "none" as const,
-                  transitionEnd: { visibility: "hidden" as const },
-                },
-              }}
-              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              aria-hidden={!showSettings}
-              className="absolute inset-0 z-30 flex flex-col bg-black/28 px-6 pb-4 pt-1 backdrop-blur-[3px] will-change-[opacity]"
-            >
+            {currentScreen === "main" && !showSettings && (
               <motion.div
-                initial={false}
-                animate={
-                  showSettings
-                    ? { opacity: 1, scale: 1, y: 0 }
-                    : { opacity: 0, scale: 0.97, y: 8 }
-                }
-                transition={{ type: "spring", stiffness: 480, damping: 34 }}
-                className="flex min-h-0 flex-1 flex-col will-change-transform"
+                key="main"
+                initial={hasSessionHint ? false : { opacity: 0, scale: 0.985 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.985 }}
+                transition={{ duration: 0.17, ease: [0.22, 1, 0.36, 1] }}
+                className="relative z-10 flex min-h-0 flex-1 flex-col"
+              >
+                <main className="flex min-h-0 flex-1 flex-col px-6 pb-4 pt-1">
+                  <ServerDashboard
+                    skipEnterAnim={hasSessionHint}
+                    status={effectiveStatus}
+                    statusChecking={statusChecking}
+                    apiReachable={effectiveApiReachable}
+                    news={news}
+                    lang={lang}
+                    labels={t}
+                    onRetryStatus={refreshAll}
+                    onSelectNews={(item) => setSelectedNews(item)}
+                  />
+                </main>
+                <LaunchDock
+                  busy={effectiveBusy}
+                  gameRunning={effectiveGameRunning}
+                  stoppingGame={stoppingGame}
+                  serverOnline={Boolean(effectiveStatus?.online)}
+                  apiReachable={effectiveApiReachable || Boolean(effectiveStatus)}
+                  hasOfflineClient={hasOffline || (devActive && devState.server === "unreachable")}
+                  lastLaunchedAt={settings.lastLaunchedAt}
+                  lang={lang}
+                  progress={effectiveProgress}
+                  error={effectiveError}
+                  lastGameCrashed={effectiveLastGameCrashed}
+                  crashDiagnosis={effectiveCrashDiagnosis}
+                  currentRamMb={settings.ramMb}
+                  labels={t}
+                  onPlay={(connect) => void play(settings.ramMb, connect)}
+                  onStopGame={() => void stopGame()}
+                  onInstallClient={() => void verifyFiles()}
+                  onRepairRetry={() => void play(settings.ramMb, Boolean(effectiveStatus?.online))}
+                  onIncreaseRamAndLaunch={(nextRamMb) => {
+                    updateSettings({ ramMb: nextRamMb });
+                    void play(nextRamMb, Boolean(effectiveStatus?.online));
+                  }}
+                  onOpenLogsDir={() => void openLogsDir()}
+                  onDismissError={clearLaunchError}
+                />
+              </motion.div>
+            )}
+
+            {effectiveSession && showSettings && (
+              <motion.main
+                key="settings"
+                initial={{ opacity: 0, scale: 0.985 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.985 }}
+                transition={{ duration: 0.17, ease: [0.22, 1, 0.36, 1] }}
+                className="relative z-10 flex min-h-0 flex-1 flex-col px-6 pb-4 pt-1"
               >
                 <SettingsView
                   settings={settings}
@@ -352,9 +345,23 @@ export default function App() {
                     import.meta.env.DEV ? () => void openDevWindow() : undefined
                   }
                 />
-              </motion.div>
-            </motion.div>
-          )}
+              </motion.main>
+            )}
+          </AnimatePresence>
+
+          {/* News Reader Overlay Sheet */}
+          <AnimatePresence>
+            {selectedNews && (
+              <div className="absolute inset-0 z-30 flex flex-col bg-black/40 px-6 pb-4 pt-1">
+                <NewsReaderSheet
+                  item={selectedNews}
+                  lang={lang}
+                  labels={t}
+                  onBack={() => setSelectedNews(null)}
+                />
+              </div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* In-App Self-Update Scene (full-window frosted backdrop so Atmosphere flows seamlessly across Titlebar) */}

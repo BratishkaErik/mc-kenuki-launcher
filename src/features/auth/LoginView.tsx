@@ -1,5 +1,6 @@
 import { LogIn } from "lucide-react";
 import { motion } from "motion/react";
+import { Button } from "../../components/ui/Button";
 import { ServerStatus } from "../../types";
 import { BlueprintCubeCanvas } from "./BlueprintCubeCanvas";
 
@@ -109,19 +110,17 @@ export function LoginView({
         transition={{ duration: 0.24, delay: 0.32, ease: [0.16, 1, 0.3, 1] }}
         className="mt-2 flex flex-col items-center gap-2"
       >
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="lg"
+          sheen
           disabled={busy}
           onClick={onLogin}
-          className="cta-sheen inline-flex items-center gap-3 rounded-xl px-6 py-3 text-[14px] leading-5 font-bold shadow-[0_12px_28px_-8px_rgba(var(--accent-rgb),0.55)] transition-transform duration-150 active:scale-[0.98] disabled:opacity-70"
-          style={{
-            background: "linear-gradient(135deg, var(--accent), var(--accent-2))",
-            color: "var(--accent-ink)",
-          }}
+          className="px-6 py-3 font-bold"
         >
           <LogIn className="h-4 w-4" />
           <span>{busy ? labels.waitingBrowser : labels.signInBtn}</span>
-        </button>
+        </Button>
 
         {busy && (
           <button

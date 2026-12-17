@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowDown, Check, ChevronDown, Clock, Copy, Play, Square, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { Surface } from "../../components/ui/Surface";
 import { LangCode } from "../../i18n";
 import { CrashDiagnosis, ProgressEvent } from "../../types";
 import { formatLastLaunch } from "../../utils/dateFormat";
@@ -254,11 +255,11 @@ export function LaunchDock({
   }, [speedHistory, progress?.speedBps]);
 
   return (
-    <footer
-      ref={dockRef}
-      className="relative z-20 shrink-0 border-t border-[var(--win-border)] px-6 py-3.5 backdrop-blur-xl"
-      style={{ background: "var(--win-glass)" }}
-    >
+    <div ref={dockRef} className="relative z-20 shrink-0">
+      <footer
+        className="border-t border-[var(--win-border)] px-6 py-3.5 backdrop-blur-xl saturate-150"
+        style={{ background: "var(--elev-2-bg)" }}
+      >
       <AnimatePresence mode="wait">
         {!busy ? (
           <motion.div
@@ -355,26 +356,27 @@ export function LaunchDock({
                     <motion.div
                       initial={{ opacity: 0, y: 6, scale: 0.97 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 6, scale: 0.97 }}
-                      transition={{ type: "spring", stiffness: 420, damping: 30 }}
-                      className="absolute bottom-[calc(100%+10px)] right-0 z-50 w-[268px] rounded-xl border border-[var(--win-border)] p-1.5 shadow-2xl"
-                      style={{ background: "var(--win-popover)" }}
+                      exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                      transition={{ duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
+                      className="absolute bottom-[calc(100%+10px)] right-0 z-50 w-[268px]"
                     >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSplitOpen(false);
-                          onPlay(false);
-                        }}
-                        className="w-full rounded-lg px-2.5 py-2 text-left transition-colors duration-150 hover:bg-[var(--pill-hover)]"
-                      >
-                        <div className="text-[13px] font-semibold text-[var(--text-primary)]">
-                          {labels.playNoServer}
-                        </div>
-                        <div className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                          {labels.playNoServerHint}
-                        </div>
-                      </button>
+                      <Surface elevation={3} radius="card" glow contentClassName="p-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSplitOpen(false);
+                            onPlay(false);
+                          }}
+                          className="w-full rounded-[var(--radius-control)] px-2.5 py-2 text-left transition-colors duration-150 hover:bg-[var(--pill-hover)]"
+                        >
+                          <div className="text-[13px] font-semibold text-[var(--text-primary)]">
+                            {labels.playNoServer}
+                          </div>
+                          <div className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                            {labels.playNoServerHint}
+                          </div>
+                        </button>
+                      </Surface>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -452,6 +454,7 @@ export function LaunchDock({
           </motion.div>
         )}
       </AnimatePresence>
+      </footer>
 
       {/* Hybrid A Popover: 366px right-column aligned, anchored over Подробнее */}
       <AnimatePresence>
@@ -459,15 +462,16 @@ export function LaunchDock({
           <motion.div
             initial={{ opacity: 0, y: 6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.98 }}
+            exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute bottom-[calc(100%+10px)] right-5 z-50 max-h-[calc(100vh-124px)] w-[366px] overflow-y-auto rounded-2xl border border-[var(--win-border)] p-3 shadow-2xl backdrop-blur-2xl"
-            style={{ background: "var(--win-popover)" }}
+            className="absolute bottom-[calc(100%+10px)] right-5 z-50 w-[366px]"
           >
-            <div
-              className="pointer-events-none absolute -bottom-[6px] right-9 h-3 w-3 rotate-45 border-b border-r border-[var(--win-border)]"
-              style={{ background: "var(--win-popover)" }}
-            />
+            <Surface
+              elevation={4}
+              radius="card"
+              glow
+              contentClassName="max-h-[calc(100vh-124px)] overflow-y-auto p-3"
+            >
 
             <div className="flex flex-col gap-2">
               {/* Header */}
@@ -605,6 +609,7 @@ export function LaunchDock({
                 </div>
               )}
             </div>
+            </Surface>
           </motion.div>
         )}
       </AnimatePresence>
@@ -617,12 +622,15 @@ export function LaunchDock({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.985 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute bottom-[calc(100%+10px)] inset-x-6 z-40 flex flex-col gap-2 rounded-2xl border px-4 py-3 shadow-2xl backdrop-blur-2xl"
-            style={{
-              background: "var(--win-popover)",
-              borderColor: "var(--status-danger-border)",
-            }}
+            className="absolute bottom-[calc(100%+10px)] inset-x-6 z-40"
           >
+            <Surface
+              elevation={4}
+              radius="card"
+              glow
+              className="ring-1 ring-[var(--status-danger-border)]"
+              contentClassName="flex flex-col gap-2 px-4 py-3"
+            >
             {(() => {
               const diagTitle = crashDiagnosis
                 ? crashDiagnosis.code === "out_of_memory"
@@ -757,9 +765,10 @@ export function LaunchDock({
                 {crashDiagnosis?.snippet || error}
               </div>
             )}
+            </Surface>
           </motion.div>
         )}
       </AnimatePresence>
-    </footer>
+    </div>
   );
 }
