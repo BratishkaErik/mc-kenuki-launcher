@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
 import {
   Check,
   ChevronDown,
@@ -102,8 +103,27 @@ export function SettingsView({
   const [reportCopied, setReportCopied] = useState(false);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [upToDateNotice, setUpToDateNotice] = useState(false);
+  const [visualTheme, setVisualTheme] = useState(settings.themeMode);
+  const [visualPalette, setVisualPalette] = useState(settings.paletteMode);
+  const themeTimerRef = useRef<number | null>(null);
+  const paletteTimerRef = useRef<number | null>(null);
   const langRef = useRef<HTMLDivElement | null>(null);
   const langBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    setVisualTheme(settings.themeMode);
+  }, [settings.themeMode]);
+
+  useEffect(() => {
+    setVisualPalette(settings.paletteMode);
+  }, [settings.paletteMode]);
+
+  useEffect(() => {
+    return () => {
+      if (themeTimerRef.current !== null) window.clearTimeout(themeTimerRef.current);
+      if (paletteTimerRef.current !== null) window.clearTimeout(paletteTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -237,48 +257,71 @@ export function SettingsView({
             size="md"
             tone="neutral"
             layoutId={`theme-pill-${isStandalone ? "win" : "main"}`}
-            value={settings.themeMode}
-            onChange={(mode, e) =>
-              runThemeModeTransition(
-                e ? { x: e.clientX, y: e.clientY } : undefined,
-                () => onUpdate({ themeMode: mode }),
-              )
-            }
+            value={visualTheme}
+            onChange={(mode, e) => {
+              const origin = e ? { x: e.clientX, y: e.clientY } : undefined;
+              setVisualTheme(mode);
+              if (themeTimerRef.current !== null) window.clearTimeout(themeTimerRef.current);
+              themeTimerRef.current = window.setTimeout(() => {
+                runThemeModeTransition(origin, () => onUpdate({ themeMode: mode }));
+              }, 130);
+            }}
             options={[
               {
                 id: "auto",
                 label: labels.themeAuto,
                 icon: (
-                  <SunMoon
-                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                      settings.themeMode === "auto" ? "scale-110 text-[var(--accent-text)]" : ""
+                  <motion.span
+                    animate={{
+                      rotate: visualTheme === "auto" ? 18 : 0,
+                      scale: visualTheme === "auto" ? 1.12 : 1,
+                    }}
+                    transition={{ type: "spring", stiffness: 380, damping: 22 }}
+                    className={`grid place-items-center ${
+                      visualTheme === "auto" ? "text-[var(--accent-text)]" : ""
                     }`}
                     aria-hidden="true"
-                  />
+                  >
+                    <SunMoon className="h-3.5 w-3.5" />
+                  </motion.span>
                 ),
               },
               {
                 id: "dark",
                 label: labels.themeDark,
                 icon: (
-                  <Moon
-                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                      settings.themeMode === "dark" ? "scale-110 text-[var(--accent-text)]" : ""
+                  <motion.span
+                    animate={{
+                      rotate: visualTheme === "dark" ? -18 : 0,
+                      scale: visualTheme === "dark" ? 1.12 : 1,
+                    }}
+                    transition={{ type: "spring", stiffness: 380, damping: 22 }}
+                    className={`grid place-items-center ${
+                      visualTheme === "dark" ? "text-[var(--accent-text)]" : ""
                     }`}
                     aria-hidden="true"
-                  />
+                  >
+                    <Moon className="h-3.5 w-3.5" />
+                  </motion.span>
                 ),
               },
               {
                 id: "light",
                 label: labels.themeLight,
                 icon: (
-                  <Sun
-                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                      settings.themeMode === "light" ? "scale-110 text-[var(--accent-text)]" : ""
+                  <motion.span
+                    animate={{
+                      rotate: visualTheme === "light" ? 45 : 0,
+                      scale: visualTheme === "light" ? 1.12 : 1,
+                    }}
+                    transition={{ type: "spring", stiffness: 380, damping: 22 }}
+                    className={`grid place-items-center ${
+                      visualTheme === "light" ? "text-[var(--accent-text)]" : ""
                     }`}
                     aria-hidden="true"
-                  />
+                  >
+                    <Sun className="h-3.5 w-3.5" />
+                  </motion.span>
                 ),
               },
             ]}
@@ -294,13 +337,15 @@ export function SettingsView({
             size="md"
             tone="neutral"
             layoutId={`palette-pill-${isStandalone ? "win" : "main"}`}
-            value={settings.paletteMode}
-            onChange={(mode, e) =>
-              runThemeRevealTransition(
-                e ? { x: e.clientX, y: e.clientY } : undefined,
-                () => onUpdate({ paletteMode: mode }),
-              )
-            }
+            value={visualPalette}
+            onChange={(mode, e) => {
+              const origin = e ? { x: e.clientX, y: e.clientY } : undefined;
+              setVisualPalette(mode);
+              if (paletteTimerRef.current !== null) window.clearTimeout(paletteTimerRef.current);
+              paletteTimerRef.current = window.setTimeout(() => {
+                runThemeRevealTransition(origin, () => onUpdate({ paletteMode: mode }));
+              }, 130);
+            }}
             options={(
               [
                 {
@@ -329,7 +374,7 @@ export function SettingsView({
                 },
               ] as const
             ).map(({ mode, text, orb, glow }) => {
-              const active = settings.paletteMode === mode;
+              const active = visualPalette === mode;
               return {
                 id: mode,
                 label: text,
