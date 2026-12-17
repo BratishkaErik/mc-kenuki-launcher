@@ -1,7 +1,7 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { RefreshCw } from "lucide-react";
 import { motion } from "motion/react";
-import { Button, Surface } from "../../components/ui";
+import { Badge, Button, Surface } from "../../components/ui";
 import { BLUEMAP_URL, SITE_HOST, SITE_URL, skinUrlForUuid } from "../../config";
 import { LangCode } from "../../i18n";
 import { NewsItem, ServerStatus } from "../../types";
@@ -127,9 +127,9 @@ export function ServerDashboard({
                 </div>
               )}
 
-              <span className="ot-badge rounded bg-[var(--pill-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
+              <Badge tone="neutral">
                 {status?.online ? `NEOFORGE ${status.minecraftVersion}` : "OFFLINE"}
-              </span>
+              </Badge>
             </div>
 
             {/* Nested Inner Server Tile with CTA */}
@@ -225,7 +225,7 @@ export function ServerDashboard({
                 {players.map((p) => (
                   <div
                     key={p.uuid}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--text-primary)]"
+                    className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--control-bg)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--text-primary)]"
                   >
                     <span className="inline-flex shrink-0 overflow-hidden rounded-[4px] shadow-[0_2px_6px_rgba(0,0,0,0.32)] ring-1 ring-white/15">
                       <SkinHead
@@ -243,7 +243,7 @@ export function ServerDashboard({
                 {players.slice(0, 15).map((p) => (
                   <div
                     key={p.uuid}
-                    className="grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-[var(--win-border)] bg-[var(--pill-bg)] transition-transform duration-150 hover:-translate-y-0.5 hover:scale-105"
+                    className="grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-[var(--border-subtle)] bg-[var(--control-bg)] transition-transform duration-150 hover:-translate-y-0.5 hover:scale-105"
                     title={p.username}
                   >
                     <SkinHead
@@ -254,7 +254,7 @@ export function ServerDashboard({
                   </div>
                 ))}
                 {totalOnline > 15 && (
-                  <div className="grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-[var(--win-border)] bg-[var(--pill-bg)] text-[11px] font-bold text-[var(--text-secondary)]">
+                  <div className="grid h-[34px] w-[34px] place-items-center rounded-[9px] border border-[var(--border-subtle)] bg-[var(--control-bg)] text-[11px] font-bold text-[var(--text-secondary)]">
                     +{totalOnline - 15}
                   </div>
                 )}
@@ -288,10 +288,10 @@ export function ServerDashboard({
                     else if (item.url) void openUrl(item.url);
                   }}
                   className={`py-2.5 transition-all duration-150 ${
-                    idx !== 0 ? "border-t border-[var(--win-border)]" : ""
+                    idx !== 0 ? "border-t border-[var(--border-subtle)]" : ""
                   } ${
                     onSelectNews || item.url
-                      ? "cursor-pointer rounded-lg px-2 hover:bg-[var(--pill-bg)] active:scale-[0.99]"
+                      ? "cursor-pointer rounded-[var(--radius-control)] px-2 hover:bg-[var(--control-bg)] active:scale-[0.99]"
                       : ""
                   }`}
                 >

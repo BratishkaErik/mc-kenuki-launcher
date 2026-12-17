@@ -70,16 +70,15 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --win-bg: #07090e;
-  --win-border: rgba(255, 255, 255, 0.14);
-  --win-rim: rgba(255, 255, 255, 0.09);
+  --canvas-bg: #07090e;
+  --border-subtle: rgba(255, 255, 255, 0.14);
   --text-primary: #e6eaf2;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
-  --pill-bg: rgba(255, 255, 255, 0.07);
-  --pill-hover: rgba(255, 255, 255, 0.14);
-  --pill-active-bg: rgba(255, 255, 255, 0.16);
-  --pill-active-border: rgba(255, 255, 255, 0.34);
+  --control-bg: rgba(255, 255, 255, 0.07);
+  --control-hover: rgba(255, 255, 255, 0.14);
+  --control-active-bg: rgba(255, 255, 255, 0.16);
+  --control-active-border: rgba(255, 255, 255, 0.34);
   --status-danger-bg: rgba(244, 63, 94, 0.14);
   --status-danger-border: rgba(244, 63, 94, 0.42);
   --status-danger-text: #fda4af;
@@ -91,7 +90,7 @@
 
   /* Elevation 0..4: Deep Obsidian Translucent Glass (lets aurora + mountains breathe through) */
   --elev-0-bg: color-mix(in oklab, rgba(5, 8, 14, 0.72) 94%, rgba(var(--accent-rgb), 0.72) 6%);
-  --elev-1-bg: var(--win-bg);
+  --elev-1-bg: var(--canvas-bg);
   --elev-2-bg: color-mix(in oklab, rgba(10, 14, 24, 0.58) 95%, rgba(var(--accent-rgb), 0.58) 5%);
   --elev-3-bg: color-mix(in oklab, rgba(15, 21, 35, 0.95) 94%, rgba(var(--accent-rgb), 0.95) 6%);
   --elev-4-bg: color-mix(in oklab, rgba(18, 25, 42, 0.92) 93%, rgba(var(--accent-rgb), 0.92) 7%);
@@ -110,16 +109,15 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --win-bg: color-mix(in oklab, #dce5ee 93%, var(--accent) 7%);
-  --win-border: rgba(15, 23, 42, 0.15);
-  --win-rim: rgba(255, 255, 255, 0.92);
+  --canvas-bg: color-mix(in oklab, #dce5ee 93%, var(--accent) 7%);
+  --border-subtle: rgba(15, 23, 42, 0.15);
   --text-primary: #0f172a;
   --text-secondary: #334155;
   --text-muted: #475569;
-  --pill-bg: rgba(15, 23, 42, 0.06);
-  --pill-hover: rgba(15, 23, 42, 0.12);
-  --pill-active-bg: rgba(248, 250, 252, 0.94);
-  --pill-active-border: rgba(15, 23, 42, 0.24);
+  --control-bg: rgba(15, 23, 42, 0.06);
+  --control-hover: rgba(15, 23, 42, 0.12);
+  --control-active-bg: rgba(248, 250, 252, 0.94);
+  --control-active-border: rgba(15, 23, 42, 0.24);
   --accent-ink: #ffffff;
   --status-danger-bg: rgba(225, 29, 72, 0.08);
   --status-danger-border: rgba(225, 29, 72, 0.34);
@@ -132,7 +130,7 @@
 
   /* Elevation 0..4: Soft Frosted Porcelain (avoids blinding #fff, relies on occlusion + tinted shadow) */
   --elev-0-bg: color-mix(in oklab, #cbd7e3 88%, var(--accent) 12%);
-  --elev-1-bg: var(--win-bg);
+  --elev-1-bg: var(--canvas-bg);
   --elev-2-bg: color-mix(in oklab, rgba(248, 250, 252, 0.90) 96%, var(--accent) 4%);
   --elev-3-bg: color-mix(in oklab, rgba(250, 251, 253, 0.98) 97%, var(--accent) 3%);
   --elev-4-bg: color-mix(in oklab, rgba(252, 253, 255, 0.97) 98%, var(--accent) 2%);

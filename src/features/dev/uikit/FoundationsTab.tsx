@@ -22,7 +22,7 @@ export function FoundationsTab() {
         </div>
 
         <div
-          className="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--win-border)] p-5"
+          className="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-5"
           style={{
             background:
               "radial-gradient(60% 80% at 15% 15%, rgba(var(--accent-rgb), 0.24), transparent 70%), radial-gradient(50% 70% at 88% 82%, rgba(var(--accent2-rgb), 0.22), transparent 70%), var(--elev-1-bg)",
@@ -32,7 +32,7 @@ export function FoundationsTab() {
             <Surface elevation={2} radius="card" glow className="md:col-span-7" contentClassName="flex flex-col gap-3 p-4">
               <div className="flex items-center justify-between">
                 <span className="text-[13px] font-bold">Обычная карточка</span>
-                <span className="ot-badge rounded bg-[var(--pill-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
+                <span className="ot-badge rounded bg-[var(--control-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
                   ОСНОВА ЭКРАНА
                 </span>
               </div>
@@ -87,11 +87,11 @@ export function FoundationsTab() {
               key={item.label}
               data-theme={item.theme}
               data-palette={item.palette}
-              className="rounded-[var(--radius-card)] border border-[var(--win-border)] bg-[var(--win-bg)] p-3.5 text-[var(--text-primary)]"
+              className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--canvas-bg)] p-3.5 text-[var(--text-primary)]"
             >
               <div className="mb-2.5 flex items-center justify-between text-[11px]">
                 <span className="font-bold">{item.label}</span>
-                <span className="ot-badge rounded bg-[var(--pill-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
+                <span className="ot-badge rounded bg-[var(--control-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
                   {item.theme === "dark" ? "СВЕТ И ГРАНИ" : "ФАРФОР И ТЕНЬ"}
                 </span>
               </div>
@@ -118,10 +118,10 @@ export function FoundationsTab() {
             <Surface elevation={0} radius="track" contentClassName="p-2.5">
               <div className="text-[11px] font-medium text-[var(--text-muted)]">Версии и теги</div>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <span className="ot-badge rounded bg-[var(--pill-bg)] px-1.5 py-0.5 text-[11px] font-semibold">
+                <span className="ot-badge rounded bg-[var(--control-bg)] px-1.5 py-0.5 text-[11px] font-semibold">
                   V2026.12.7
                 </span>
-                <span className="ot-badge rounded bg-[var(--pill-bg)] px-1.5 py-0.5 text-[11px] font-semibold">
+                <span className="ot-badge rounded bg-[var(--control-bg)] px-1.5 py-0.5 text-[11px] font-semibold">
                   NEOFORGE 1.21.1
                 </span>
               </div>
@@ -132,7 +132,7 @@ export function FoundationsTab() {
               <div className="tabular-nums text-[11px] text-[var(--text-secondary)]">42.8 МБ/с · 4 / 50</div>
             </Surface>
           </div>
-          <div className="flex flex-col gap-1 border-t border-[var(--win-border)] pt-2 text-[12px]">
+          <div className="flex flex-col gap-1 border-t border-[var(--border-subtle)] pt-2 text-[12px]">
             <span className="font-semibold text-[var(--text-primary)]">Главный акцент — заголовки и важные цифры</span>
             <span className="text-[var(--text-secondary)]">Основной текст — описания и подписи</span>
             <span className="text-[var(--text-muted)]">Второстепенное — даты и подсказки</span>
@@ -148,7 +148,7 @@ export function FoundationsTab() {
           </div>
           <Surface elevation={0} radius="track" contentClassName="flex items-center justify-between gap-3 p-3">
             <span className="text-[12px] text-[var(--text-secondary)]">Угол кнопки повторяет изгиб карточки</span>
-            <span className="rounded-[var(--radius-control)] bg-[var(--pill-active-bg)] px-2.5 py-1 text-[11px] font-semibold ring-1 ring-[var(--pill-active-border)]">
+            <span className="rounded-[var(--radius-control)] bg-[var(--control-active-bg)] px-2.5 py-1 text-[11px] font-semibold ring-1 ring-[var(--control-active-border)]">
               Кнопка
             </span>
           </Surface>

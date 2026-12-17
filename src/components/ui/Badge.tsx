@@ -3,7 +3,7 @@ import { HTMLAttributes, ReactNode } from "react";
 export type BadgeTone = "neutral" | "accent" | "ok" | "warn" | "danger";
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: "bg-[var(--pill-bg)] text-[var(--text-muted)] border-[var(--win-border)]",
+  neutral: "bg-[var(--control-bg)] text-[var(--text-muted)] border-[var(--border-subtle)]",
   accent:
     "bg-[rgba(var(--accent-rgb),0.16)] text-[var(--accent-text)] border-[rgba(var(--accent-rgb),0.32)]",
   ok: "bg-[var(--status-ok-bg)] text-[var(--status-ok-text)] border-transparent",

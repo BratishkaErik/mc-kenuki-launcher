@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { Layers, Palette, SunMoon } from "lucide-react";
-import { SegmentedControl, Surface } from "../../components/ui";
+import {
+  SegmentedControl,
+  Surface,
+  runThemeModeTransition,
+  runThemeRevealTransition,
+} from "../../components/ui";
 import { ButtonsBadgesTab } from "./uikit/ButtonsBadgesTab";
 import { FormsOverlaysTab } from "./uikit/FormsOverlaysTab";
 import { FoundationsTab } from "./uikit/FoundationsTab";
@@ -26,7 +31,7 @@ export function UiKitShowcaseWindow() {
   }, [theme, palette]);
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-y-auto bg-[var(--win-bg)] p-5 text-[var(--text-primary)] select-none">
+    <div className="flex h-screen w-screen flex-col overflow-y-auto bg-[var(--canvas-bg)] p-5 text-[var(--text-primary)] select-none">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 pb-8">
         <Surface elevation={2} radius="card" glow contentClassName="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -48,7 +53,12 @@ export function UiKitShowcaseWindow() {
                 <SegmentedControl
                   ariaLabel="Тема"
                   value={theme}
-                  onChange={setTheme}
+                  onChange={(next, e) =>
+                    runThemeModeTransition(
+                      e ? { x: e.clientX, y: e.clientY } : undefined,
+                      () => setTheme(next),
+                    )
+                  }
                   options={[
                     { id: "dark", label: "Тёмная" },
                     { id: "light", label: "Светлая" },
@@ -61,7 +71,12 @@ export function UiKitShowcaseWindow() {
                 <SegmentedControl
                   ariaLabel="Палитра"
                   value={palette}
-                  onChange={setPalette}
+                  onChange={(next, e) =>
+                    runThemeRevealTransition(
+                      e ? { x: e.clientX, y: e.clientY } : undefined,
+                      () => setPalette(next),
+                    )
+                  }
                   options={[
                     { id: "emerald", label: "Изумруд" },
                     { id: "amethyst", label: "Аметист" },
@@ -72,7 +87,7 @@ export function UiKitShowcaseWindow() {
             </div>
           </div>
 
-          <div className="border-t border-[var(--win-border)] pt-3">
+          <div className="border-t border-[var(--border-subtle)] pt-3">
             <SegmentedControl
               ariaLabel="Разделы витрины"
               value={tab}

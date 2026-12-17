@@ -85,7 +85,7 @@ export function FormsOverlaysTab() {
             <Slider min={2048} max={16384} step={512} value={ramMb} onChange={setRamMb} ariaLabel="ОЗУ" />
           </div>
 
-          <div className="flex flex-col gap-2 border-t border-[var(--win-border)] pt-3">
+          <div className="flex flex-col gap-2 border-t border-[var(--border-subtle)] pt-3">
             <Text variant="meta">
               Выпадающие меню и модальные листы с синхронным затемнением
             </Text>
@@ -115,7 +115,7 @@ export function FormsOverlaysTab() {
       </div>
 
       <OverlaySheet open={sheetOpen} onClose={() => setSheetOpen(false)}>
-        <div className="flex items-center justify-between border-b border-[var(--win-border)] pb-3">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
           <Text as="h3" variant="title">Модальный лист</Text>
           <Button variant="ghost" size="sm" onClick={() => setSheetOpen(false)}>
             Закрыть

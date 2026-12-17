@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ArrowDownToLine, ChevronDown, Globe, LogOut, Minus, Settings, User, X } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ChevronDown, ExternalLink, Globe, LogOut, Minus, Settings, User, X } from "lucide-react";
 import { motion } from "motion/react";
-import { AnchoredPopover, MenuItem } from "../../components/ui";
+import { AnchoredPopover, Button, MenuItem } from "../../components/ui";
 import { PROFILE_URL } from "../../config";
 import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
 import { LauncherSession, LauncherUpdateInfo } from "../../types";
@@ -11,17 +11,20 @@ import { SkinHead } from "../auth/SkinHead";
 
 interface TitlebarProps {
   session: LauncherSession | null;
-  screen: "login" | "main" | "settings";
+  screen: "login" | "main" | "settings" | "news";
   lang: LangCode;
   availableUpdate: LauncherUpdateInfo | null;
   updateProgress: number | null;
   labels: {
+    backToLaunch: string;
     profileOnSite: string;
     signOut: string;
     updateAvailable: (ver: string) => string;
     updateInstall: string;
     updateDownloading: (pct: number) => string;
   };
+  contextAction?: { label: string; onClick: () => void };
+  onBack?: () => void;
   onToggleSettings: (popOut?: boolean) => void;
   onLogout: () => void;
   onChangeLang: (code: LangCode) => void;
@@ -35,6 +38,8 @@ export function Titlebar({
   availableUpdate,
   updateProgress,
   labels,
+  contextAction,
+  onBack,
   onToggleSettings,
   onLogout,
   onChangeLang,
@@ -96,20 +101,35 @@ export function Titlebar({
       data-tauri-drag-region
       className="relative z-40 flex h-12 shrink-0 items-center justify-between px-4 pl-[18px] select-none"
     >
-      {/* Brand */}
-      <div data-tauri-drag-region className="flex items-center gap-3">
-        <img
-          src="/icon.png"
-          alt="KenukiMC"
-          className="h-[26px] w-[26px] rounded-lg object-cover shadow-sm"
-        />
-        <span className="text-[14px] font-bold tracking-tight text-[var(--text-primary)]">
-          KenukiMC
-        </span>
+      {/* Left Slot: Brand or Contextual Back */}
+      <div data-tauri-drag-region className="vt-titlebar-left flex items-center">
+        {screen === "settings" || screen === "news" ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onBack}
+            className="group -ml-1.5 px-2.5 text-[13px] font-semibold"
+          >
+            <ArrowLeft className="h-4 w-4 transition-transform duration-200 ease-[var(--ease-out)] group-hover:-translate-x-0.5" />
+            <span>{labels.backToLaunch}</span>
+          </Button>
+        ) : (
+          <div data-tauri-drag-region className="flex items-center gap-3">
+            <img
+              src="/icon.png"
+              alt="KenukiMC"
+              className="h-[26px] w-[26px] rounded-lg object-cover shadow-sm"
+            />
+            <span className="text-[14px] font-bold tracking-tight text-[var(--text-primary)]">
+              KenukiMC
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Right Controls */}
       <div ref={menuRef} className="flex items-center gap-1.5">
+        <div className="vt-titlebar-context flex items-center gap-1.5">
         {/* Language Picker on Login Screen */}
         {screen === "login" && (
           <div className="relative">
@@ -121,7 +141,7 @@ export function Titlebar({
                 setUpdateOpen(false);
                 setLangOpen((prev) => !prev);
               }}
-              className="inline-flex h-[30px] items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--pill-hover)]"
+              className="inline-flex h-[30px] items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--control-bg)] px-2.5 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--control-hover)]"
             >
               <Globe className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
               <span>{currentLangLabel}</span>
@@ -145,8 +165,21 @@ export function Titlebar({
           </div>
         )}
 
-        {/* Authenticated Profile Pill & Settings */}
-        {screen !== "login" && session && (
+        {/* Contextual Screen Action (Settings / News) */}
+        {(screen === "settings" || screen === "news") && contextAction && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={contextAction.onClick}
+            className="group text-[12px]"
+          >
+            <span>{contextAction.label}</span>
+            <ExternalLink className="h-3 w-3 opacity-75 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          </Button>
+        )}
+
+        {/* Authenticated Profile Pill & Settings (Main screen only) */}
+        {screen === "main" && session && (
           <>
             <div className="relative">
               <button
@@ -157,11 +190,11 @@ export function Titlebar({
                   setUpdateOpen(false);
                   setProfileOpen((prev) => !prev);
                 }}
-                className={`group inline-flex h-[30px] items-center gap-2 rounded-lg px-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 ${
-                  profileOpen ? "bg-[var(--pill-hover)]" : "hover:bg-[var(--pill-hover)]"
+                className={`group inline-flex h-[30px] items-center gap-2 rounded-[var(--radius-control)] px-2 text-[13px] font-medium text-[var(--text-primary)] transition-colors duration-150 ${
+                  profileOpen ? "bg-[var(--control-hover)]" : "hover:bg-[var(--control-hover)]"
                 }`}
               >
-                <span className="grid place-items-center overflow-hidden rounded-[5px] ring-1 ring-[var(--win-border)]">
+                <span className="grid place-items-center overflow-hidden rounded-[5px] ring-1 ring-[var(--border-subtle)]">
                   <SkinHead username={session.username} skinUrl={session.skinUrl} size={20} />
                 </span>
                 <span className="max-w-[130px] truncate">{session.username}</span>
@@ -205,16 +238,11 @@ export function Titlebar({
                 onToggleSettings(e.ctrlKey || e.shiftKey);
               }}
               title="Ctrl+Click / Shift+Click — отдельное окно"
-              className={`group grid h-[30px] w-[30px] place-items-center rounded-lg transition-colors duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.94] ${
-                screen === "settings"
-                  ? "bg-[var(--pill-hover)] text-[var(--accent-text)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
+              className="group grid h-[30px] w-[30px] place-items-center rounded-[var(--radius-control)] text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--control-hover)] hover:text-[var(--text-primary)] active:scale-[0.94]"
               aria-label="Settings"
             >
               <motion.span
-                animate={{ rotate: screen === "settings" ? 90 : 0 }}
-                whileHover={{ rotate: screen === "settings" ? 135 : 45 }}
+                whileHover={{ rotate: 45 }}
                 transition={{ type: "spring", stiffness: 360, damping: 24 }}
                 className="grid place-items-center"
               >
@@ -223,7 +251,10 @@ export function Titlebar({
             </button>
           </>
         )}
+        </div>
 
+        {/* Persistent Window Chrome & Update Indicator */}
+        <div className="vt-titlebar-chrome flex items-center gap-1.5">
         {/* Discord-style Update Icon when a newer release is available */}
         {availableUpdate && (
           <div className="relative">
@@ -276,12 +307,12 @@ export function Titlebar({
           </div>
         )}
 
-        <div className="mx-1 h-4 w-px bg-[var(--win-border)]" />
+        <div className="mx-1 h-4 w-px bg-[var(--border-subtle)]" />
 
         <button
           type="button"
           onClick={handleMinimize}
-          className="grid h-[30px] w-[30px] place-items-center rounded-lg text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
+          className="grid h-[30px] w-[30px] place-items-center rounded-[var(--radius-control)] text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--control-hover)] hover:text-[var(--text-primary)]"
           aria-label="Minimize"
         >
           <Minus className="h-3.5 w-3.5" />
@@ -289,11 +320,12 @@ export function Titlebar({
         <button
           type="button"
           onClick={handleClose}
-          className="grid h-[30px] w-[30px] place-items-center rounded-lg text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)]"
+          className="grid h-[30px] w-[30px] place-items-center rounded-[var(--radius-control)] text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)]"
           aria-label="Close"
         >
           <X className="h-3.5 w-3.5" />
         </button>
+        </div>
       </div>
     </header>
   );

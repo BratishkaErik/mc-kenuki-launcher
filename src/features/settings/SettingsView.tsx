@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft,
   Check,
   ChevronDown,
   Copy,
-  ExternalLink,
   FileText,
   FolderOpen,
   Globe,
@@ -14,8 +12,18 @@ import {
   Sun,
   SunMoon,
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { MenuItem, SegmentedControl, Surface } from "../../components/ui";
+import {
+  AnchoredPopover,
+  Button,
+  MenuItem,
+  SectionCard,
+  SegmentedControl,
+  SettingRow,
+  Slider,
+  Switch,
+  runThemeModeTransition,
+  runThemeRevealTransition,
+} from "../../components/ui";
 import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
 import { LauncherSession, LauncherSettings } from "../../types";
 
@@ -58,8 +66,6 @@ interface SettingsViewProps {
     checkingUpdates: string;
     upToDate: string;
   };
-  onBack: () => void;
-  onPopOut?: () => void;
   isStandalone?: boolean;
   onUpdate: (patch: Partial<LauncherSettings>) => void;
   onOpenGameDir: () => void;
@@ -83,8 +89,6 @@ export function SettingsView({
   busy,
   lang,
   labels,
-  onBack,
-  onPopOut,
   isStandalone = false,
   onUpdate,
   onOpenGameDir,
@@ -99,10 +103,13 @@ export function SettingsView({
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [upToDateNotice, setUpToDateNotice] = useState(false);
   const langRef = useRef<HTMLDivElement | null>(null);
+  const langBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
-      if (langRef.current && !langRef.current.contains(e.target as Node)) {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[data-popover-portal]")) return;
+      if (langRef.current && !langRef.current.contains(target)) {
         setLangOpen(false);
       }
     };
@@ -134,37 +141,10 @@ export function SettingsView({
 
   const innerContent = (
     <>
-      {!isStandalone && (
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={onBack}
-            className="group inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-secondary)] transition-colors duration-150 hover:text-[var(--text-primary)]"
-          >
-            <ArrowLeft className="h-4 w-4 transition-transform duration-200 ease-[var(--ease-out)] group-hover:-translate-x-0.5" />
-            <span>{labels.backToLaunch}</span>
-          </button>
-
-          {onPopOut && (
-            <button
-              type="button"
-              onClick={onPopOut}
-              className="group inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
-            >
-              <span>{labels.popOutWindow}</span>
-              <ExternalLink className="h-3 w-3 opacity-75 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-            </button>
-          )}
-        </div>
-      )}
-
       {/* Two-card page layout (matches both embedded page and standalone window) */}
-      <div className="flex flex-col gap-3.5 pb-2">
+      <div className="flex flex-col gap-3">
         {/* Card 1: Game */}
-        <Surface elevation={2} radius="card" glow contentClassName="flex flex-col gap-3 p-4">
-          <h3 className="text-[15px] font-bold leading-5 tracking-tight text-[var(--text-primary)]">
-            {labels.settingsGroupGame}
-          </h3>
+        <SectionCard title={labels.settingsGroupGame}>
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-baseline gap-2">
@@ -185,135 +165,69 @@ export function SettingsView({
                 options={RAM_PRESETS.map((p) => ({ id: p.mb, label: p.label }))}
               />
             </div>
-            {(() => {
-            const ramPct = Math.max(0, Math.min(100, ((settings.ramMb - 2048) / (16384 - 2048)) * 100));
-            return (
-              <div className="relative flex h-5 w-full items-center">
-                <div
-                  className="h-2 w-full overflow-hidden rounded-full border border-[var(--win-border)]"
-                  style={{ background: "var(--pill-bg)" }}
-                >
-                  <div
-                    className="h-full rounded-full transition-[width] duration-75"
-                    style={{ width: `${ramPct}%`, background: "var(--accent)" }}
-                  />
-                </div>
-                <div
-                  className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-md transition-transform duration-150"
-                  style={{
-                    left: `${ramPct}%`,
-                    background: "var(--accent)",
-                    borderColor: "var(--win-bg)",
-                  }}
-                />
-                <input
-                  type="range"
-                  min={2048}
-                  max={16384}
-                  step={512}
-                  value={settings.ramMb}
-                  onChange={(e) => onUpdate({ ramMb: Number(e.target.value) })}
-                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                />
-              </div>
-            );
-          })()}
-        </div>
-
-          <div className="flex items-center justify-between gap-4 pt-1">
-            <div className="min-w-0">
-              <div className="text-[13px] font-medium text-[var(--text-secondary)]">
-                {labels.gameFilesTitle}
-              </div>
-              <div
-                title={settings.gameDir}
-                className="select-text mt-0.5 truncate text-[12px] text-[var(--text-muted)]"
-              >
-                {settings.gameDir}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenGameDir}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[13px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
-            >
-              <FolderOpen className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-              <span>{labels.openFolder}</span>
-            </button>
+            <Slider
+              min={2048}
+              max={16384}
+              step={512}
+              value={settings.ramMb}
+              onChange={(mb) => onUpdate({ ramMb: mb })}
+              ariaLabel={labels.ramTitle}
+            />
           </div>
 
-          <div className="flex items-center justify-between gap-4 pt-1">
-            <div className="min-w-0">
-              <div className="text-[13px] font-medium text-[var(--text-secondary)]">
-                {labels.diagnosticsTitle}
-              </div>
-              <div className="mt-0.5 truncate text-[12px] text-[var(--text-muted)]">
-                {labels.diagnosticsHint}
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              {onOpenLogsDir && (
-                <button
-                  type="button"
-                  onClick={onOpenLogsDir}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[13px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
-                >
-                  <FileText className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-                  <span>{labels.openLogs}</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={handleCopyDiagReport}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[13px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
-              >
-                {reportCopied ? (
-                  <Check className="h-3.5 w-3.5 text-[var(--status-ok-text)]" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+          <SettingRow
+            title={labels.gameFilesTitle}
+            description={settings.gameDir}
+            monoDescription
+            control={
+              <Button variant="secondary" size="sm" onClick={onOpenGameDir}>
+                <FolderOpen className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                <span>{labels.openFolder}</span>
+              </Button>
+            }
+          />
+
+          <SettingRow
+            title={labels.diagnosticsTitle}
+            description={labels.diagnosticsHint}
+            control={
+              <>
+                {onOpenLogsDir && (
+                  <Button variant="secondary" size="sm" onClick={onOpenLogsDir}>
+                    <FileText className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                    <span>{labels.openLogs}</span>
+                  </Button>
                 )}
-                <span>{reportCopied ? labels.copied : labels.diagReport}</span>
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={onVerifyFiles}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[13px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97] disabled:opacity-50"
-              >
-                <ShieldCheck className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-                <span>{labels.verifyFiles}</span>
-              </button>
-            </div>
-          </div>
+                <Button variant="secondary" size="sm" onClick={handleCopyDiagReport}>
+                  {reportCopied ? (
+                    <Check className="h-3.5 w-3.5 text-[var(--status-ok-text)]" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                  )}
+                  <span>{reportCopied ? labels.copied : labels.diagReport}</span>
+                </Button>
+                <Button variant="secondary" size="sm" disabled={busy} onClick={onVerifyFiles}>
+                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                  <span>{labels.verifyFiles}</span>
+                </Button>
+              </>
+            }
+          />
 
-          <div className="flex items-center justify-between pt-0.5">
-            <span className="text-[13px] font-medium text-[var(--text-secondary)]">
-              {labels.trayCheckbox}
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.minimizeToTray}
-              onClick={() => onUpdate({ minimizeToTray: !settings.minimizeToTray })}
-              className="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-[var(--win-border)] p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-              style={{
-                background: settings.minimizeToTray ? "var(--accent)" : "var(--pill-bg)",
-              }}
-            >
-              <motion.span
-                animate={{ x: settings.minimizeToTray ? 16 : 0 }}
-                transition={{ type: "spring", stiffness: 520, damping: 32 }}
-                className="h-3.5 w-3.5 rounded-full bg-white shadow-sm"
+          <SettingRow
+            title={labels.trayCheckbox}
+            control={
+              <Switch
+                checked={settings.minimizeToTray}
+                onChange={(next) => onUpdate({ minimizeToTray: next })}
+                ariaLabel={labels.trayCheckbox}
               />
-            </button>
-          </div>
-        </Surface>
+            }
+          />
+        </SectionCard>
 
         {/* Card 2: Interface */}
-        <Surface elevation={2} radius="card" glow contentClassName="flex flex-col gap-3 p-4">
-          <h3 className="text-[15px] font-bold leading-5 tracking-tight text-[var(--text-primary)]">
-            {labels.settingsGroupAppearance}
-          </h3>
+        <SectionCard title={labels.settingsGroupAppearance}>
           <div className="flex items-center justify-between">
             <span className="text-[13px] font-medium text-[var(--text-secondary)]">
               {labels.themeTitle}
@@ -324,11 +238,49 @@ export function SettingsView({
             tone="neutral"
             layoutId={`theme-pill-${isStandalone ? "win" : "main"}`}
             value={settings.themeMode}
-            onChange={(mode) => onUpdate({ themeMode: mode })}
+            onChange={(mode, e) =>
+              runThemeModeTransition(
+                e ? { x: e.clientX, y: e.clientY } : undefined,
+                () => onUpdate({ themeMode: mode }),
+              )
+            }
             options={[
-              { id: "auto", label: labels.themeAuto, icon: <SunMoon className="h-3.5 w-3.5" aria-hidden="true" /> },
-              { id: "dark", label: labels.themeDark, icon: <Moon className="h-3.5 w-3.5" aria-hidden="true" /> },
-              { id: "light", label: labels.themeLight, icon: <Sun className="h-3.5 w-3.5" aria-hidden="true" /> },
+              {
+                id: "auto",
+                label: labels.themeAuto,
+                icon: (
+                  <SunMoon
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      settings.themeMode === "auto" ? "scale-110 text-[var(--accent-text)]" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
+                ),
+              },
+              {
+                id: "dark",
+                label: labels.themeDark,
+                icon: (
+                  <Moon
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      settings.themeMode === "dark" ? "scale-110 text-[var(--accent-text)]" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
+                ),
+              },
+              {
+                id: "light",
+                label: labels.themeLight,
+                icon: (
+                  <Sun
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      settings.themeMode === "light" ? "scale-110 text-[var(--accent-text)]" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
+                ),
+              },
             ]}
           />
         </div>
@@ -343,7 +295,12 @@ export function SettingsView({
             tone="neutral"
             layoutId={`palette-pill-${isStandalone ? "win" : "main"}`}
             value={settings.paletteMode}
-            onChange={(mode) => onUpdate({ paletteMode: mode })}
+            onChange={(mode, e) =>
+              runThemeRevealTransition(
+                e ? { x: e.clientX, y: e.clientY } : undefined,
+                () => onUpdate({ paletteMode: mode }),
+              )
+            }
             options={(
               [
                 {
@@ -378,12 +335,12 @@ export function SettingsView({
                 label: text,
                 icon: (
                   <span
-                    className={`h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200 ${
-                      active ? "scale-110" : "opacity-85"
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200 ease-[var(--ease-spring)] ${
+                      active ? "scale-[1.35] ring-1 ring-white/45" : "opacity-80"
                     }`}
                     style={{
                       background: orb,
-                      boxShadow: active ? `0 0 8px ${glow}` : undefined,
+                      boxShadow: active ? `0 0 10px ${glow}` : undefined,
                     }}
                     aria-hidden="true"
                   />
@@ -398,10 +355,11 @@ export function SettingsView({
             {labels.langTitle}
           </span>
           <div ref={langRef} className="relative">
-            <button
-              type="button"
+            <Button
+              ref={langBtnRef}
+              variant="secondary"
+              size="sm"
               onClick={() => setLangOpen((prev) => !prev)}
-              className="inline-flex items-center gap-2 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-primary)] transition-all duration-150 hover:bg-[var(--pill-hover)] active:scale-[0.97]"
             >
               <Globe className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
               <span>{currentLangLabel}</span>
@@ -410,42 +368,30 @@ export function SettingsView({
                   langOpen ? "rotate-180" : ""
                 }`}
               />
-            </button>
+            </Button>
 
-            <AnimatePresence>
-              {langOpen && (
-                <motion.div
-                  initial={{ y: 6, scale: 0.96 }}
-                  animate={{ y: 0, scale: 1 }}
-                  exit={{ y: 4, scale: 0.97 }}
-                  transition={{ type: "spring", stiffness: 420, damping: 30 }}
-                  className="absolute bottom-[calc(100%+8px)] right-0 z-50 min-w-[160px]"
+            <AnchoredPopover open={langOpen} anchorRef={langBtnRef} className="min-w-[160px]">
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <MenuItem
+                  key={opt.code}
+                  active={opt.code === lang}
+                  onClick={() => {
+                    onUpdate({ language: opt.code });
+                    setLangOpen(false);
+                  }}
+                  trailing={opt.code === lang ? <Check className="h-3.5 w-3.5 text-[var(--accent-text)]" /> : undefined}
                 >
-                  <Surface elevation={3} radius="card" glow contentClassName="p-1.5">
-                  {LANGUAGE_OPTIONS.map((opt) => (
-                    <MenuItem
-                      key={opt.code}
-                      active={opt.code === lang}
-                      onClick={() => {
-                        onUpdate({ language: opt.code });
-                        setLangOpen(false);
-                      }}
-                      trailing={opt.code === lang ? <Check className="h-3.5 w-3.5 text-[var(--accent-text)]" /> : undefined}
-                    >
-                      {opt.label}
-                    </MenuItem>
-                  ))}
-                  </Surface>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  {opt.label}
+                </MenuItem>
+              ))}
+            </AnchoredPopover>
           </div>
         </div>
-      </Surface>
+        </SectionCard>
       </div>
 
       {/* Quiet Footer (account ID + version/updates) */}
-      <div className="mt-auto flex flex-col gap-1 border-t border-[var(--win-border)] pt-2.5 text-[12px] text-[var(--text-muted)]">
+      <div className="mt-auto flex flex-col gap-1 border-t border-[var(--border-subtle)] pt-2.5 text-[12px] text-[var(--text-muted)]">
           {session && (
             <div className="flex items-center gap-2">
               <span className="shrink-0 whitespace-nowrap">{labels.playerIdLabel}:</span>
@@ -460,7 +406,7 @@ export function SettingsView({
                 className={`inline-flex min-w-[96px] shrink-0 items-center justify-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
                   copied
                     ? "bg-[rgba(var(--accent-rgb),0.14)] text-[var(--accent-text)]"
-                    : "text-[var(--text-muted)] hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--control-hover)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 {copied ? (
@@ -486,7 +432,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={onOpenDevSimulator}
-                  className="ot-badge whitespace-nowrap rounded-md px-2 py-0.5 text-[12px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--pill-hover)]"
+                  className="ot-badge whitespace-nowrap rounded-md px-2 py-0.5 text-[12px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--control-hover)]"
                 >
                   Dev Simulator (Ctrl+Shift+D)
                 </button>
@@ -510,7 +456,7 @@ export function SettingsView({
                       setCheckingUpdates(false);
                     }
                   }}
-                  className="group inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--accent-text)] disabled:opacity-50"
+                  className="group inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--control-hover)] hover:text-[var(--accent-text)] disabled:opacity-50"
                 >
                   <RefreshCw
                     className={`h-3 w-3 transition-transform duration-300 ${
@@ -542,7 +488,7 @@ export function SettingsView({
         className="flex h-screen min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5 pr-4 text-[var(--text-primary)]"
         style={{
           background:
-            "radial-gradient(75% 45% at 20% 0%, rgba(var(--accent-rgb), 0.16), transparent 70%), var(--win-bg)",
+            "radial-gradient(75% 45% at 20% 0%, rgba(var(--accent-rgb), 0.16), transparent 70%), var(--canvas-bg)",
         }}
       >
         {innerContent}
@@ -551,7 +497,7 @@ export function SettingsView({
   }
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+    <section className="-mx-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-1">
       {innerContent}
     </section>
   );

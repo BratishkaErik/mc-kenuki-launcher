@@ -118,7 +118,7 @@ export function DevSimulatorWindow({
         </div>
 
         {/* Orthogonal Controls */}
-        <div className="flex flex-col divide-y divide-[var(--win-border)]">
+        <div className="flex flex-col divide-y divide-[var(--border-subtle)]">
           <OptionGroup
             label="Экран"
             icon={Layout}
@@ -185,7 +185,7 @@ export function DevSimulatorWindow({
       </div>
 
       {/* Footer actions */}
-      <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-[var(--win-border)] pt-3">
+      <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-[var(--border-subtle)] pt-3">
         <Button variant="secondary" size="sm" onClick={onOpenSettingsWindow}>
           <span>Настройки</span>
           <ExternalLink className="h-3.5 w-3.5 text-[var(--accent-text)]" />

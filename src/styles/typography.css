@@ -7,7 +7,7 @@ body,
   font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
   font-feature-settings: "kern" 1, "liga" 1;
   -webkit-font-smoothing: antialiased;
-  background-color: var(--win-bg);
+  background-color: var(--canvas-bg);
   color: var(--text-primary);
   transition: background-color 180ms var(--ease-out), color 150ms var(--ease-out);
   user-select: none;

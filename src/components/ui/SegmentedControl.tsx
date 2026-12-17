@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { MouseEvent, ReactNode } from "react";
 import { motion } from "motion/react";
 import { Surface } from "./Surface";
 
@@ -11,7 +11,7 @@ export interface SegmentedOption<T extends string | number> {
 export interface SegmentedControlProps<T extends string | number> {
   options: SegmentedOption<T>[];
   value: T;
-  onChange: (next: T) => void;
+  onChange: (next: T, event?: MouseEvent<HTMLButtonElement>) => void;
   ariaLabel?: string;
   size?: "sm" | "md";
   tone?: "neutral" | "accent";
@@ -43,7 +43,7 @@ export function SegmentedControl<T extends string | number>({
   const activePillClass =
     tone === "accent"
       ? "bg-[rgba(var(--accent-rgb),0.20)] ring-1 ring-[rgba(var(--accent-rgb),0.45)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_3px_rgba(0,0,0,0.18)]"
-      : "bg-[var(--pill-active-bg)] border border-[var(--pill-active-border)] shadow-[inset_0_1px_0_var(--win-rim),0_2px_6px_-2px_rgba(0,0,0,0.16)]";
+      : "bg-[var(--control-active-bg)] border border-[var(--control-active-border)] shadow-[inset_0_1px_0_var(--rim-specular),0_2px_6px_-2px_rgba(0,0,0,0.16)]";
 
   return (
     <Surface
@@ -67,7 +67,7 @@ export function SegmentedControl<T extends string | number>({
             role="radio"
             aria-checked={active}
             disabled={disabled}
-            onClick={() => onChange(opt.id)}
+            onClick={(e) => onChange(opt.id, e)}
             className={`relative inline-flex items-center justify-center gap-1.5 ${
               fullWidth ? "flex-1" : ""
             } rounded-[var(--radius-control)] ${padClass} font-semibold leading-4 transition-colors duration-150 ${
@@ -75,7 +75,7 @@ export function SegmentedControl<T extends string | number>({
                 ? tone === "accent"
                   ? "text-[var(--accent-text)]"
                   : "text-[var(--text-primary)]"
-                : "text-[var(--text-secondary)] hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
+                : "text-[var(--text-secondary)] hover:bg-[var(--control-hover)] hover:text-[var(--text-primary)]"
             }`}
           >
             {active && layoutId ? (

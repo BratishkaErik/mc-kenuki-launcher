@@ -58,7 +58,7 @@ export function PatternsTab() {
           <div>
             <div className="flex items-center justify-between">
               <h2 className="text-[14px] font-bold">Сейчас в игре (Player Chips)</h2>
-              <span className="tabular-nums rounded-full bg-[var(--pill-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+              <span className="tabular-nums rounded-full bg-[var(--control-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
                 4 / 50
               </span>
             </div>
@@ -66,7 +66,7 @@ export function PatternsTab() {
               {MOCK_PLAYERS.map((nick) => (
                 <div
                   key={nick}
-                  className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-1.5 text-[12px] font-medium"
+                  className="inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--control-bg)] px-2.5 py-1.5 text-[12px] font-medium"
                 >
                   <span className="relative flex h-5 w-5 items-center justify-center rounded-[5px] bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-[10px] font-bold text-[var(--accent-ink)] ring-1 ring-white/15 drop-shadow-sm">
                     {nick[0]}
@@ -78,7 +78,7 @@ export function PatternsTab() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 border-t border-[var(--win-border)] pt-3">
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
             <Button variant="primary" size="md" sheen>
               <Play className="h-3.5 w-3.5 fill-current" />
               Играть на KenukiMC

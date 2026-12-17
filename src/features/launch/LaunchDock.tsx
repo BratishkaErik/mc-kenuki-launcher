@@ -257,7 +257,7 @@ export function LaunchDock({
   return (
     <div ref={dockRef} className="relative z-20 shrink-0">
       <footer
-        className="border-t border-[var(--win-border)] px-6 py-3.5 backdrop-blur-xl saturate-150"
+        className="border-t border-[var(--border-subtle)] px-6 py-3.5 backdrop-blur-xl saturate-150"
         style={{ background: "var(--elev-2-bg)" }}
       >
       <AnimatePresence mode="wait">
@@ -367,7 +367,7 @@ export function LaunchDock({
                             setSplitOpen(false);
                             onPlay(false);
                           }}
-                          className="w-full rounded-[var(--radius-control)] px-2.5 py-2 text-left transition-colors duration-150 hover:bg-[var(--pill-hover)]"
+                          className="w-full rounded-[var(--radius-control)] px-2.5 py-2 text-left transition-colors duration-150 hover:bg-[var(--control-hover)]"
                         >
                           <div className="text-[13px] font-semibold text-[var(--text-primary)]">
                             {labels.playNoServer}
@@ -414,7 +414,7 @@ export function LaunchDock({
                         {eta}
                       </span>
                     ) : null}
-                    <span className="h-3.5 w-px bg-[var(--win-border)]" />
+                    <span className="h-3.5 w-px bg-[var(--border-subtle)]" />
                   </div>
                 ) : null}
               </div>
@@ -429,7 +429,7 @@ export function LaunchDock({
                   className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
                     detailsOpen
                       ? "border-[var(--accent-text)] bg-[rgba(var(--accent-rgb),0.15)] text-[var(--accent-text)]"
-                      : "border-[var(--win-border)] bg-[var(--pill-bg)] text-[var(--text-primary)] hover:bg-[var(--pill-hover)]"
+                      : "border-[var(--border-subtle)] bg-[var(--control-bg)] text-[var(--text-primary)] hover:bg-[var(--control-hover)]"
                   }`}
                 >
                   <span>{labels.details}</span>
@@ -442,7 +442,7 @@ export function LaunchDock({
               </div>
             </div>
 
-            <div className="h-[7px] w-full overflow-hidden rounded-full bg-[var(--pill-bg)]">
+            <div className="h-[7px] w-full overflow-hidden rounded-full bg-[var(--control-bg)]">
               <div
                 className="h-full rounded-full transition-[width] duration-200 ease-out"
                 style={{
@@ -482,7 +482,7 @@ export function LaunchDock({
                 <button
                   type="button"
                   onClick={() => setDetailsOpen(false)}
-                  className="grid h-6 w-6 place-items-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
+                  className="grid h-6 w-6 place-items-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--control-hover)] hover:text-[var(--text-primary)]"
                   aria-label="Close"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -490,7 +490,7 @@ export function LaunchDock({
               </div>
 
               {/* Sparkline */}
-              <div className="rounded-xl border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-2">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--control-bg)] px-2.5 py-2">
                 <div className="mb-1 flex items-baseline justify-between text-[12px]">
                   <span className="font-medium text-[var(--text-muted)]">
                     {progress?.stage === "verify" ? labels.diskVerifyLabel : labels.networkSpeedLabel}
@@ -529,7 +529,7 @@ export function LaunchDock({
                   return (
                     <div
                       key={t.id}
-                      className="rounded-lg bg-[var(--pill-bg)] px-2.5 py-1.5"
+                      className="rounded-lg bg-[var(--control-bg)] px-2.5 py-1.5"
                     >
                       <div className="flex items-center justify-between gap-2 text-[12px] font-semibold">
                         <span className="flex items-center gap-1.5 text-[var(--text-primary)]">
@@ -556,7 +556,7 @@ export function LaunchDock({
                         </span>
                       </div>
                       {t.status === "active" && (
-                        <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[var(--pill-hover)]">
+                        <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[var(--control-hover)]">
                           <div
                             className="h-full rounded-full transition-[width] duration-200"
                             style={{
@@ -586,7 +586,7 @@ export function LaunchDock({
                       return (
                         <div
                           key={w.name}
-                          className="flex flex-col gap-1 rounded-lg bg-[var(--pill-bg)] px-2.5 py-1.5"
+                          className="flex flex-col gap-1 rounded-lg bg-[var(--control-bg)] px-2.5 py-1.5"
                         >
                           <div className="flex items-center justify-between gap-2 text-[12px]">
                             <span className="truncate font-semibold text-[var(--text-primary)]">
@@ -596,7 +596,7 @@ export function LaunchDock({
                               {formatBytes(w.bytesDone)} / {formatBytes(w.bytesTotal)}
                             </span>
                           </div>
-                          <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--pill-hover)]">
+                          <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--control-hover)]">
                             <div
                               className="h-full rounded-full transition-[width] duration-150"
                               style={{ width: `${wPct}%`, background: "var(--accent)" }}
@@ -685,7 +685,7 @@ export function LaunchDock({
                     <button
                       type="button"
                       onClick={onDismissError}
-                      className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--pill-hover)] hover:text-[var(--text-primary)]"
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--control-hover)] hover:text-[var(--text-primary)]"
                       aria-label="Close"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -722,7 +722,7 @@ export function LaunchDock({
                           setReportCopied(true);
                           setTimeout(() => setReportCopied(false), 1800);
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)] active:scale-[0.97]"
+                        className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--control-bg)] px-3 py-1 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--control-hover)] active:scale-[0.97]"
                       >
                         {reportCopied ? (
                           <Check className="h-3 w-3 text-[var(--status-ok-text)]" />
@@ -736,7 +736,7 @@ export function LaunchDock({
                       <button
                         type="button"
                         onClick={onOpenLogsDir}
-                        className="rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-3 py-1 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--pill-hover)] active:scale-[0.97]"
+                        className="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--control-bg)] px-3 py-1 text-[12px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--control-hover)] active:scale-[0.97]"
                       >
                         {labels.openLogsFolder}
                       </button>
@@ -761,7 +761,7 @@ export function LaunchDock({
             })()}
 
             {errorDetailsOpen && (
-              <div className="select-text max-h-[110px] overflow-y-auto whitespace-pre-wrap break-all rounded-lg border border-[var(--win-border)] bg-[var(--pill-bg)] px-2.5 py-2 font-mono text-[12px] text-[var(--text-secondary)]">
+              <div className="select-text max-h-[110px] overflow-y-auto whitespace-pre-wrap break-all rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--control-bg)] px-2.5 py-2 font-mono text-[12px] text-[var(--text-secondary)]">
                 {crashDiagnosis?.snippet || error}
               </div>
             )}

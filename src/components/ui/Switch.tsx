@@ -20,7 +20,7 @@ export function Switch({ checked, onChange, ariaLabel, disabled = false }: Switc
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative flex h-5 w-9 shrink-0 items-center rounded-full border p-0.5 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:pointer-events-none disabled:opacity-45 ${
-        checked ? "border-transparent" : "border-[var(--win-border)]"
+        checked ? "border-transparent" : "border-[var(--border-subtle)]"
       }`}
       style={{
         background: checked ? "var(--accent)" : "var(--elev-0-bg)",

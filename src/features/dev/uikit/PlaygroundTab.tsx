@@ -89,7 +89,7 @@ export function PlaygroundTab() {
       </Surface>
 
       <div
-        className="flex min-h-[280px] items-center justify-center rounded-[var(--radius-card)] border border-[var(--win-border)] p-6 md:col-span-7"
+        className="flex min-h-[280px] items-center justify-center rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-6 md:col-span-7"
         style={{
           background:
             "radial-gradient(55% 75% at 20% 20%, rgba(var(--accent-rgb), 0.25), transparent 70%), radial-gradient(50% 70% at 85% 80%, rgba(var(--accent2-rgb), 0.22), transparent 70%), var(--elev-1-bg)",
@@ -114,7 +114,7 @@ export function PlaygroundTab() {
                 <div className="text-[11px] text-[var(--text-muted)]">Живой отклик на панораме</div>
               </div>
             </div>
-            <span className="ot-badge rounded bg-[var(--pill-bg)] px-2 py-0.5 text-[10px] font-semibold">
+            <span className="ot-badge rounded bg-[var(--control-bg)] px-2 py-0.5 text-[10px] font-semibold">
               V2026.12
             </span>
           </div>

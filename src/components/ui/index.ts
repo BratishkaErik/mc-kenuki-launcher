@@ -22,4 +22,9 @@ export { Switch } from "./Switch";
 export type { SwitchProps } from "./Switch";
 export { Text } from "./Text";
 export type { TextProps, TextVariant } from "./Text";
-export { runViewTransition } from "./viewTransition";
+export {
+  runScreenTransition,
+  runThemeModeTransition,
+  runThemeRevealTransition,
+  runViewTransition,
+} from "./viewTransition";

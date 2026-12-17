@@ -121,7 +121,7 @@ export function ButtonsBadgesTab() {
             </IconButton>
 
             <Hitbox aria-label="Закрыть" className="ring-1 ring-dashed ring-[var(--accent)]">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--pill-bg)] text-[var(--text-secondary)] group-hover:bg-[var(--pill-hover)]">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--control-bg)] text-[var(--text-secondary)] group-hover:bg-[var(--control-hover)]">
                 <X className="h-3 w-3" />
               </span>
             </Hitbox>

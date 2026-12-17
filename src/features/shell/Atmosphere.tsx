@@ -177,7 +177,7 @@ export function Atmosphere({ theme, dimPanorama, parallaxOffset }: AtmospherePro
         <div
           className="absolute inset-0"
           style={{
-            background: "linear-gradient(to bottom, transparent 38%, var(--win-bg) 96%)",
+            background: "linear-gradient(to bottom, transparent 38%, var(--canvas-bg) 96%)",
           }}
         />
       </div>
