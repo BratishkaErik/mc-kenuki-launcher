@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowDown, Check, ChevronDown, Clock, Copy, Play, Square, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { Button } from "../../components/ui/Button";
 import { Surface } from "../../components/ui/Surface";
 import { LangCode } from "../../i18n";
 import { CrashDiagnosis, ProgressEvent } from "../../types";
@@ -117,7 +118,10 @@ export function LaunchDock({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [errorDetailsOpen, setErrorDetailsOpen] = useState(false);
   const [reportCopied, setReportCopied] = useState(false);
-  const [speedHistory, setSpeedHistory] = useState<number[]>([]);
+  const [telemetryHistory, setTelemetryHistory] = useState<{ net: number[]; disk: number[] }>({
+    net: [],
+    disk: [],
+  });
   const [etaText, setEtaText] = useState<string | null>(null);
   const emaSpeedRef = useRef<number>(0);
   const lastEtaUpdateRef = useRef<number>(0);
@@ -147,7 +151,7 @@ export function LaunchDock({
   useEffect(() => {
     if (!busy) {
       setDetailsOpen(false);
-      setSpeedHistory([]);
+      setTelemetryHistory({ net: [], disk: [] });
       setEtaText(null);
       emaSpeedRef.current = 0;
       lastEtaUpdateRef.current = 0;
@@ -163,8 +167,12 @@ export function LaunchDock({
   useEffect(() => {
     if (!busy) return;
     const rawSpeed = progress?.speedBps ?? 0;
-    const mbps = rawSpeed / (1024 * 1024);
-    setSpeedHistory((prev) => [...prev.slice(-17), Number(mbps.toFixed(1))]);
+    const mbps = Number((rawSpeed / (1024 * 1024)).toFixed(1));
+    const isVerify = progress?.stage === "verify";
+    setTelemetryHistory((prev) => ({
+      net: [...prev.net.slice(-17), isVerify ? 0 : mbps],
+      disk: [...prev.disk.slice(-17), isVerify ? mbps : 0],
+    }));
 
     if (rawSpeed > 0) {
       emaSpeedRef.current =
@@ -189,7 +197,7 @@ export function LaunchDock({
         setEtaText(null);
       }
     }
-  }, [busy, progress?.speedBps, progress?.bytesDone, progress?.bytesTotal, labels]);
+  }, [busy, progress?.stage, progress?.speedBps, progress?.bytesDone, progress?.bytesTotal, labels]);
 
   const canInstallFirstRun = apiReachable && !hasOfflineClient;
   const canPlayOfflineOnly = !serverOnline && hasOfflineClient;
@@ -236,23 +244,39 @@ export function LaunchDock({
         error.toLowerCase().includes("поврежд"))
   );
 
+  const isVerifyStage = progress?.stage === "verify";
+  const netSpeedBps = isVerifyStage ? 0 : (progress?.speedBps ?? 0);
+  const diskSpeedBps = isVerifyStage ? (progress?.speedBps ?? 0) : 0;
+
   const spark = useMemo(() => {
-    const samples =
-      speedHistory.length >= 2
-        ? speedHistory
-        : [0, (progress?.speedBps ?? 0) / (1024 * 1024)];
+    const netSamples =
+      telemetryHistory.net.length >= 2
+        ? telemetryHistory.net
+        : [0, netSpeedBps / (1024 * 1024)];
+    const diskSamples =
+      telemetryHistory.disk.length >= 2
+        ? telemetryHistory.disk
+        : [0, diskSpeedBps / (1024 * 1024)];
     const w = 320;
-    const h = 34;
-    const maxVal = Math.max(...samples, 5);
-    const pts = samples.map((v, i) => {
-      const x = (i / Math.max(1, samples.length - 1)) * w;
-      const y = h - (v / maxVal) * (h - 6) - 3;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    });
-    const linePts = pts.join(" ");
-    const areaPts = `0,${h} ${linePts} ${w},${h}`;
-    return { w, h, linePts, areaPts };
-  }, [speedHistory, progress?.speedBps]);
+    const h = 36;
+    const maxVal = Math.max(...netSamples, ...diskSamples, 5);
+    const toPoints = (samples: number[]) => {
+      const pts = samples.map((v, i) => {
+        const x = (i / Math.max(1, samples.length - 1)) * w;
+        const y = h - (v / maxVal) * (h - 6) - 3;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const linePts = pts.join(" ");
+      const areaPts = `0,${h} ${linePts} ${w},${h}`;
+      return { linePts, areaPts };
+    };
+    return {
+      w,
+      h,
+      net: toPoints(netSamples),
+      disk: toPoints(diskSamples),
+    };
+  }, [telemetryHistory, netSpeedBps, diskSpeedBps]);
 
   return (
     <div ref={dockRef} className="relative z-20 shrink-0">
@@ -423,14 +447,11 @@ export function LaunchDock({
                 <span className="tabular-nums text-[14px] font-bold text-[var(--accent-text)]">
                   {progress?.percent ?? 0}%
                 </span>
-                <button
-                  type="button"
+                <Button
+                  variant={detailsOpen ? "secondary" : "ghost"}
+                  size="sm"
                   onClick={() => setDetailsOpen((prev) => !prev)}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                    detailsOpen
-                      ? "border-[var(--accent-text)] bg-[rgba(var(--accent-rgb),0.15)] text-[var(--accent-text)]"
-                      : "border-[var(--border-subtle)] bg-[var(--control-bg)] text-[var(--text-primary)] hover:bg-[var(--control-hover)]"
-                  }`}
+                  className={detailsOpen ? "text-[var(--accent-text)]" : ""}
                 >
                   <span>{labels.details}</span>
                   <ChevronDown
@@ -438,7 +459,7 @@ export function LaunchDock({
                       detailsOpen ? "rotate-180" : ""
                     }`}
                   />
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -489,32 +510,55 @@ export function LaunchDock({
                 </button>
               </div>
 
-              {/* Sparkline */}
+              {/* Steam-style Dual Telemetry Chart (Network vs Disk/Verify) */}
               <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--control-bg)] px-2.5 py-2">
-                <div className="mb-1 flex items-baseline justify-between text-[12px]">
-                  <span className="font-medium text-[var(--text-muted)]">
-                    {progress?.stage === "verify" ? labels.diskVerifyLabel : labels.networkSpeedLabel}
-                  </span>
-                  <span className="tabular-nums text-[13px] font-bold text-[var(--accent-text)]">
-                    {progress?.speedBps ? formatSpeed(progress.speedBps) : "0.0 МБ/с"}
-                  </span>
+                <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
+                  <div className={`flex items-center gap-1.5 transition-opacity ${isVerifyStage ? "opacity-50" : "opacity-100"}`}>
+                    <span className="h-2 w-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+                    <span className="font-medium text-[var(--text-muted)]">{labels.networkSpeedLabel}:</span>
+                    <span className="tabular-nums font-bold text-[var(--accent-text)]">
+                      {formatSpeed(netSpeedBps)}
+                    </span>
+                  </div>
+                  <div className={`flex items-center gap-1.5 transition-opacity ${isVerifyStage ? "opacity-100" : "opacity-50"}`}>
+                    <span className="h-2 w-2 rounded-full bg-[#3b82f6]" aria-hidden="true" />
+                    <span className="font-medium text-[var(--text-muted)]">{labels.diskVerifyLabel}:</span>
+                    <span className="tabular-nums font-bold text-[#3b82f6]">
+                      {formatSpeed(diskSpeedBps)}
+                    </span>
+                  </div>
                 </div>
                 <svg
                   viewBox={`0 0 ${spark.w} ${spark.h}`}
-                  className="h-[28px] w-full"
+                  className="h-[32px] w-full"
                   preserveAspectRatio="none"
                 >
                   <defs>
-                    <linearGradient id="kenukiSparkFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.35" />
+                    <linearGradient id="kenukiNetFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.32" />
                       <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
                     </linearGradient>
+                    <linearGradient id="kenukiDiskFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.28" />
+                      <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.02" />
+                    </linearGradient>
                   </defs>
-                  <polygon points={spark.areaPts} fill="url(#kenukiSparkFill)" />
+                  <polygon points={spark.net.areaPts} fill="url(#kenukiNetFill)" />
                   <polyline
-                    points={spark.linePts}
+                    points={spark.net.linePts}
                     fill="none"
                     stroke="var(--accent)"
+                    strokeOpacity={isVerifyStage ? 0.35 : 1}
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <polygon points={spark.disk.areaPts} fill="url(#kenukiDiskFill)" />
+                  <polyline
+                    points={spark.disk.linePts}
+                    fill="none"
+                    stroke="#3b82f6"
+                    strokeOpacity={isVerifyStage ? 1 : 0.45}
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
