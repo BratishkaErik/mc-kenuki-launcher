@@ -173,8 +173,22 @@ pub fn launch_game(
     ]);
 
     if connect_to_server {
-        game_args.push("--quickPlayMultiplayer".to_string());
-        game_args.push(format!("{}:{}", manifest.server_host, manifest.server_port));
+        let is_legacy_connect = manifest
+            .minecraft_version
+            .split('.')
+            .nth(1)
+            .and_then(|m| m.parse::<u32>().ok())
+            .map(|minor| minor < 20)
+            .unwrap_or(false);
+        if is_legacy_connect {
+            game_args.push("--server".to_string());
+            game_args.push(manifest.server_host.clone());
+            game_args.push("--port".to_string());
+            game_args.push(manifest.server_port.to_string());
+        } else {
+            game_args.push("--quickPlayMultiplayer".to_string());
+            game_args.push(format!("{}:{}", manifest.server_host, manifest.server_port));
+        }
     }
 
     emit_progress(

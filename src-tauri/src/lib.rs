@@ -8,7 +8,7 @@ mod models;
 mod sync;
 
 use models::{
-    clear_taskbar_progress, emit_progress, game_dir, load_config, make_tasks, save_config,
+    clear_taskbar_progress, emit_progress, game_dir, instance_dir, load_config, make_tasks, save_config,
     set_taskbar_error, LauncherSession, LauncherSettingsDto, ProgressEvent, API_BASE_URL,
 };
 use std::time::Duration;
@@ -85,6 +85,80 @@ struct PublicLauncherProfile {
     skin_url: Option<String>,
     skin_model: String,
     cape_url: Option<String>,
+}
+
+#[tauri::command]
+fn get_selected_server() -> String {
+    load_config()
+        .selected_server_id
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "techno-warfare".to_string())
+}
+
+#[tauri::command]
+fn select_server(server_slug: String) -> Result<String, String> {
+    let mut cfg = load_config();
+    let slug = server_slug.trim().to_lowercase();
+    if slug.is_empty() {
+        return Err("Invalid server slug".to_string());
+    }
+    cfg.selected_server_id = Some(slug.clone());
+    save_config(&cfg)?;
+    Ok(slug)
+}
+
+#[tauri::command]
+async fn fetch_servers() -> Result<serde_json::Value, String> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(8))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let mut req = client.get(format!("{API_BASE_URL}/servers"));
+    if let Some(session) = load_config().session {
+        req = req.bearer_auth(session.access_token);
+    }
+    let resp = req.send().await.map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {}", resp.status()));
+    }
+    resp.json::<serde_json::Value>()
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn submit_access_request(
+    server_slug: String,
+    message: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let session = load_config()
+        .session
+        .ok_or_else(|| "Требуется авторизация".to_string())?;
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let body = serde_json::json!({
+        "message": message.filter(|m| !m.trim().is_empty())
+    });
+    let resp = client
+        .post(format!("{API_BASE_URL}/servers/{server_slug}/requests"))
+        .bearer_auth(session.access_token)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        let err_text = resp.text().await.unwrap_or_default();
+        return Err(if err_text.is_empty() {
+            "Не удалось отправить заявку".to_string()
+        } else {
+            err_text
+        });
+    }
+    resp.json::<serde_json::Value>()
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -272,13 +346,37 @@ fn open_logs_dir(app: AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+fn required_java_major(mc_version: &str) -> u8 {
+    let parts: Vec<u32> = mc_version
+        .split('.')
+        .filter_map(|p| p.parse::<u32>().ok())
+        .collect();
+    if parts.len() >= 2 && parts[0] == 1 {
+        if parts[1] <= 16 {
+            return 8;
+        }
+        if parts[1] <= 19 || (parts[1] == 20 && parts.get(2).copied().unwrap_or(0) < 5) {
+            return 17;
+        }
+    }
+    21
+}
+
 #[tauri::command]
 async fn verify_game_files(app: AppHandle) -> Result<(), String> {
+    let cfg = load_config();
+    let server_slug = cfg
+        .selected_server_id
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "techno-warfare".to_string());
+    let token = cfg.session.as_ref().map(|s| s.access_token.clone());
+
     emit_progress(
         &app,
         ProgressEvent {
             stage: "java".to_string(),
-            message: "Подготовка к загрузке Java 21 и файлов…".to_string(),
+            message: format!("Проверка сборки «{server_slug}»…"),
             percent: 2,
             bytes_done: None,
             bytes_total: None,
@@ -294,9 +392,12 @@ async fn verify_game_files(app: AppHandle) -> Result<(), String> {
     );
 
     let res = async {
-        let java_bin = java::ensure_java21(&app).await?;
-        let (manifest, online) = sync::fetch_manifest_with_fallback().await?;
-        if online {
+        let (manifest, online) =
+            sync::fetch_manifest_with_fallback(&server_slug, token.as_deref()).await?;
+        let java_major = required_java_major(&manifest.minecraft_version);
+        let java_bin = java::ensure_java(&app, java_major).await?;
+        let root = instance_dir(&server_slug)?;
+        if online && java_major >= 17 {
             installer::ensure_neoforge_installed(
                 &app,
                 &java_bin,
@@ -305,7 +406,7 @@ async fn verify_game_files(app: AppHandle) -> Result<(), String> {
             )
             .await?;
         }
-        sync::sync_files(&app, &manifest, online).await?;
+        sync::sync_files(&app, &manifest, online, &root).await?;
         Ok::<(), String>(())
     }
     .await;
@@ -354,11 +455,22 @@ async fn sync_and_launch(
         .ok_or_else(|| rust_i18n::t!("error.not_logged_in").to_string())?;
 
     let should_connect = connect_to_server.unwrap_or(true);
+    let server_slug = cfg
+        .selected_server_id
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "techno-warfare".to_string());
 
     let res = async {
-        let java_bin = java::ensure_java21(&app).await?;
-        let (manifest, online) = sync::fetch_manifest_with_fallback().await?;
-        if online {
+        let (manifest, online) = sync::fetch_manifest_with_fallback(
+            &server_slug,
+            Some(session.access_token.as_str()),
+        )
+        .await?;
+        let java_major = required_java_major(&manifest.minecraft_version);
+        let java_bin = java::ensure_java(&app, java_major).await?;
+        let target_dir = instance_dir(&server_slug)?;
+        if online && java_major >= 17 {
             installer::ensure_neoforge_installed(
                 &app,
                 &java_bin,
@@ -367,7 +479,7 @@ async fn sync_and_launch(
             )
             .await?;
         }
-        let injector_jar = sync::sync_files(&app, &manifest, online).await?;
+        let injector_jar = sync::sync_files(&app, &manifest, online, &target_dir).await?;
 
         let mut next_cfg = load_config();
         if let Some(ts) = last_launched_at {
@@ -375,8 +487,7 @@ async fn sync_and_launch(
             let _ = save_config(&next_cfg);
         }
 
-        let instance_dir = game_dir()?;
-        mc_defaults::ensure_first_run_defaults(&instance_dir, resolve_rust_locale(&next_cfg.language))?;
+        mc_defaults::ensure_first_run_defaults(&target_dir, resolve_rust_locale(&next_cfg.language))?;
 
         launch::launch_game(
             &app,
@@ -495,7 +606,11 @@ pub fn run() {
             sync_and_launch,
             is_game_running,
             stop_game,
-            analyze_latest_crash
+            analyze_latest_crash,
+            get_selected_server,
+            select_server,
+            fetch_servers,
+            submit_access_request
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -49,6 +49,8 @@ pub struct LauncherConfig {
     pub language: String,
     #[serde(default)]
     pub last_launched_at: Option<String>,
+    #[serde(default)]
+    pub selected_server_id: Option<String>,
 }
 
 impl Default for LauncherConfig {
@@ -61,6 +63,7 @@ impl Default for LauncherConfig {
             palette_mode: "auto".to_string(),
             language: "auto".to_string(),
             last_launched_at: None,
+            selected_server_id: Some("techno-warfare".to_string()),
         }
     }
 }
@@ -222,6 +225,22 @@ pub fn game_dir() -> Result<PathBuf, String> {
     Ok(path)
 }
 
+pub fn instance_dir(server_slug: &str) -> Result<PathBuf, String> {
+    let sanitized: String = server_slug
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    let slug = if sanitized.is_empty() || sanitized == "techno-warfare" {
+        // Keep existing instance directory for default Techno Warfare to avoid re-downloading
+        return game_dir();
+    } else {
+        sanitized.to_lowercase()
+    };
+    let path = data_dir()?.join("instances").join(slug);
+    std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
 pub fn load_config() -> LauncherConfig {
     let Ok(dir) = data_dir() else {
         return LauncherConfig::default();
@@ -247,6 +266,24 @@ pub fn save_cached_manifest(manifest: &LauncherManifest) -> Result<(), String> {
 
 pub fn load_cached_manifest() -> Option<LauncherManifest> {
     let file = data_dir().ok()?.join("cached-manifest.json");
+    let raw = std::fs::read_to_string(file).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+pub fn save_cached_manifest_for(server_slug: &str, manifest: &LauncherManifest) -> Result<(), String> {
+    if server_slug == "techno-warfare" {
+        return save_cached_manifest(manifest);
+    }
+    let file = data_dir()?.join(format!("cached-manifest-{server_slug}.json"));
+    let json = serde_json::to_string(manifest).map_err(|e| e.to_string())?;
+    std::fs::write(file, json).map_err(|e| e.to_string())
+}
+
+pub fn load_cached_manifest_for(server_slug: &str) -> Option<LauncherManifest> {
+    if server_slug == "techno-warfare" {
+        return load_cached_manifest();
+    }
+    let file = data_dir().ok()?.join(format!("cached-manifest-{server_slug}.json"));
     let raw = std::fs::read_to_string(file).ok()?;
     serde_json::from_str(&raw).ok()
 }

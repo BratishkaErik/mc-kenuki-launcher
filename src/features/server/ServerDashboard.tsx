@@ -7,6 +7,7 @@ import { LangCode } from "../../i18n";
 import { NewsItem, ServerStatus } from "../../types";
 import { formatNewsDate } from "../../utils/dateFormat";
 import { SkinHead } from "../auth/SkinHead";
+import { ServerSelector } from "./ServerSelector";
 
 interface ServerDashboardProps {
   status: ServerStatus | null;
@@ -60,6 +61,7 @@ export function ServerDashboard({
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
       className="flex min-h-0 flex-1 flex-col"
     >
+      <ServerSelector />
 
       {/* Bento Grid */}
       <div className="grid min-h-0 flex-1 grid-cols-[1.06fr_1fr] gap-4">

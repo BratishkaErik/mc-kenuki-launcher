@@ -1,6 +1,7 @@
 use crate::models::{
-    emit_progress, game_dir, load_cached_manifest, make_tasks, save_cached_manifest,
-    ActiveWorkerProgress, LauncherManifest, ProgressEvent, SubTaskProgress, API_BASE_URL,
+    emit_progress, game_dir, load_cached_manifest, load_cached_manifest_for, make_tasks,
+    save_cached_manifest_for, ActiveWorkerProgress, LauncherManifest, ProgressEvent,
+    SubTaskProgress, API_BASE_URL,
 };
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
@@ -103,34 +104,47 @@ impl SyncProgressCtx {
     }
 }
 
-pub async fn fetch_manifest_with_fallback() -> Result<(LauncherManifest, bool), String> {
+pub async fn fetch_manifest_with_fallback(
+    server_slug: &str,
+    access_token: Option<&str>,
+) -> Result<(LauncherManifest, bool), String> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(10))
         .build()
         .map_err(|e| e.to_string())?;
 
-    match client
-        .get(format!("{API_BASE_URL}/launcher/manifest"))
-        .send()
-        .await
-    {
-        Ok(resp) => match resp.error_for_status() {
-            Ok(ok_resp) => {
-                let manifest: LauncherManifest = ok_resp
-                    .json()
-                    .await
-                    .map_err(|e| format!("Invalid manifest JSON: {e}"))?;
-                let _ = save_cached_manifest(&manifest);
-                Ok((manifest, true))
+    let url = format!("{API_BASE_URL}/servers/{server_slug}/manifest");
+    let mut req = client.get(&url);
+    if let Some(tok) = access_token {
+        req = req.bearer_auth(tok);
+    }
+
+    match req.send().await {
+        Ok(resp) => {
+            if resp.status() == reqwest::StatusCode::FORBIDDEN {
+                return Err(format!("Нет доступа к приватному серверу «{server_slug}». Подайте заявку на вступление."));
             }
-            Err(e) => fallback_manifest(format!("Manifest endpoint error: {e}")),
-        },
-        Err(e) => fallback_manifest(format!("Failed to fetch manifest: {e}")),
+            if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
+                return Err("Требуется авторизация для доступа к этому серверу.".to_string());
+            }
+            match resp.error_for_status() {
+                Ok(ok_resp) => {
+                    let manifest: LauncherManifest = ok_resp
+                        .json()
+                        .await
+                        .map_err(|e| format!("Invalid manifest JSON: {e}"))?;
+                    let _ = save_cached_manifest_for(server_slug, &manifest);
+                    Ok((manifest, true))
+                }
+                Err(e) => fallback_manifest_for(server_slug, format!("Manifest endpoint error: {e}")),
+            }
+        }
+        Err(e) => fallback_manifest_for(server_slug, format!("Failed to fetch manifest: {e}")),
     }
 }
 
-fn fallback_manifest(err: String) -> Result<(LauncherManifest, bool), String> {
-    if let Some(cached) = load_cached_manifest() {
+fn fallback_manifest_for(server_slug: &str, err: String) -> Result<(LauncherManifest, bool), String> {
+    if let Some(cached) = load_cached_manifest_for(server_slug) {
         Ok((cached, false))
     } else {
         Err(err)
@@ -157,8 +171,9 @@ pub async fn sync_files(
     app: &AppHandle,
     manifest: &LauncherManifest,
     online: bool,
+    root: &Path,
 ) -> Result<PathBuf, String> {
-    let root = game_dir()?;
+    let root = root.to_path_buf();
     let injector_path = root.join("authlib-injector.jar");
 
     if !online {

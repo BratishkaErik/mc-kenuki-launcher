@@ -9,13 +9,18 @@ use tauri::AppHandle;
 use zip::ZipArchive;
 
 pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
-    let runtime_dir = data_dir()?.join("runtime").join("java21");
+    ensure_java(app, 21).await
+}
+
+pub async fn ensure_java(app: &AppHandle, major: u8) -> Result<PathBuf, String> {
+    let folder = format!("java{major}");
+    let runtime_dir = data_dir()?.join("runtime").join(folder);
     if let Some(existing) = find_java_binary(&runtime_dir, false) {
         emit_progress(
             app,
             ProgressEvent {
                 stage: "java".to_string(),
-                message: "Java 21 найдена".to_string(),
+                message: format!("Java {major} найдена"),
                 percent: 18,
                 bytes_done: None,
                 bytes_total: None,
@@ -36,7 +41,7 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
         app,
         ProgressEvent {
             stage: "java".to_string(),
-            message: "Подготовка Java 21…".to_string(),
+            message: format!("Подготовка Java {major}…"),
             percent: 5,
             bytes_done: None,
             bytes_total: None,
@@ -62,7 +67,7 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
     };
 
     let url = format!(
-        "https://api.adoptium.net/v3/binary/latest/21/ga/{os}/{arch}/jre/hotspot/normal/eclipse"
+        "https://api.adoptium.net/v3/binary/latest/{major}/ga/{os}/{arch}/jre/hotspot/normal/eclipse"
     );
 
     let client = reqwest::Client::builder()
@@ -84,7 +89,7 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
                 .get(&url)
                 .send()
                 .await
-                .map_err(|e| format!("Failed to download Java 21: {e}"))?
+                .map_err(|e| format!("Failed to download Java {major}: {e}"))?
                 .error_for_status()
                 .map_err(|e| format!("Adoptium API error: {e}"))?;
 
@@ -96,7 +101,7 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
             while let Some(chunk) = resp
                 .chunk()
                 .await
-                .map_err(|e| format!("Failed to read Java 21 archive: {e}"))?
+                .map_err(|e| format!("Failed to read Java {major} archive: {e}"))?
             {
                 attempt_buf.extend_from_slice(&chunk);
                 if last_emit.elapsed().as_millis() >= 180 {
@@ -111,7 +116,7 @@ pub async fn ensure_java21(app: &AppHandle) -> Result<PathBuf, String> {
                         app,
                         ProgressEvent {
                             stage: "java".to_string(),
-                            message: "Загрузка Java 21…".to_string(),
+                            message: format!("Загрузка Java {major}…"),
                             percent: pct.min(20),
                             bytes_done: Some(done),
                             bytes_total: total_bytes,
