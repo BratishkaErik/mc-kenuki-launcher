@@ -62,12 +62,29 @@ export interface ServerStatus {
   players?: OnlinePlayer[];
 }
 
+export interface NewsAttachment {
+  id: string;
+  sortOrder: number;
+  mediaType: "IMAGE" | "VIDEO";
+  url: string;
+  s3Key?: string;
+  mimeType: string;
+  sizeBytes?: number;
+  thumbnailUrl?: string | null;
+  thumbnailS3Key?: string | null;
+  isPrimary?: boolean;
+}
+
 export interface NewsItem {
   id: string;
   title: string;
   summary: string;
+  contentMd?: string;
+  isPinned?: boolean;
   publishedAt: string;
   url?: string | null;
+  primaryAttachment?: NewsAttachment | null;
+  attachments?: NewsAttachment[];
 }
 
 export interface LauncherUpdateInfo {

@@ -82,7 +82,39 @@ export function useServerFeed() {
       const res = await fetch(`${API_URL}/news?limit=5`);
       if (res.ok) {
         const data = await res.json();
-        const items: NewsItem[] = Array.isArray(data?.items) ? data.items : [];
+        const rawItems: Record<string, unknown>[] = Array.isArray(data?.items)
+          ? data.items
+          : [];
+        const items: NewsItem[] = rawItems.map((raw) => {
+          const attachments = Array.isArray(raw.attachments)
+            ? (raw.attachments as NewsItem["attachments"])
+            : [];
+          const primaryAttachment =
+            (raw.primaryAttachment as NewsItem["primaryAttachment"]) ??
+            attachments?.[0] ??
+            null;
+          return {
+            id: String(raw.id ?? ""),
+            title: String(raw.title ?? ""),
+            summary: String(raw.summary ?? ""),
+            contentMd:
+              typeof raw.contentMd === "string" ? raw.contentMd : undefined,
+            isPinned: Boolean(raw.isPinned),
+            publishedAt: String(raw.publishedAt ?? new Date().toISOString()),
+            url: typeof raw.url === "string" ? raw.url : null,
+            primaryAttachment,
+            attachments,
+          };
+        });
+        items.sort((a, b) => {
+          if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
+            return a.isPinned ? -1 : 1;
+          }
+          return (
+            new Date(b.publishedAt).getTime() -
+            new Date(a.publishedAt).getTime()
+          );
+        });
         if (items.length > 0) {
           setNews(items);
           writeCachedFeed({ news: items });

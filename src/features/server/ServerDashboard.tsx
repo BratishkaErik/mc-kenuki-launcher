@@ -1,5 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { RefreshCw } from "lucide-react";
+import { Pin, Play, RefreshCw } from "lucide-react";
 import { motion } from "motion/react";
 import { Badge, Button, Surface } from "../../components/ui";
 import { BLUEMAP_URL, SITE_HOST, SITE_URL, skinUrlForUuid } from "../../config";
@@ -283,32 +283,81 @@ export function ServerDashboard({
                 {labels.newsEmpty}
               </div>
             ) : (
-              news.map((item, idx) => (
-                <article
-                  key={item.id}
-                  onClick={() => {
-                    if (onSelectNews) onSelectNews(item);
-                    else if (item.url) void openUrl(item.url);
-                  }}
-                  className={`py-2.5 transition-all duration-150 ${
-                    idx !== 0 ? "border-t border-[var(--border-subtle)]" : ""
-                  } ${
-                    onSelectNews || item.url
-                      ? "cursor-pointer rounded-[var(--radius-control)] px-2 hover:bg-[var(--control-bg)] active:scale-[0.99]"
-                      : ""
-                  }`}
-                >
-                  <h3 className="text-[13px] font-semibold leading-snug text-[var(--text-primary)]">
-                    {item.title}
-                  </h3>
-                  <div className="mt-1 text-[12px] text-[var(--text-muted)]">
-                    {formatNewsDate(item.publishedAt, lang)}
-                  </div>
-                  <p className="select-text mt-1 line-clamp-2 text-[12px] leading-relaxed text-[var(--text-secondary)]">
-                    {item.summary}
-                  </p>
-                </article>
-              ))
+              news.map((item, idx) => {
+                const primary =
+                  item.primaryAttachment ?? item.attachments?.[0] ?? null;
+                return (
+                  <article
+                    key={item.id}
+                    onClick={() => {
+                      if (onSelectNews) onSelectNews(item);
+                      else if (item.url) void openUrl(item.url);
+                    }}
+                    className={`py-2.5 transition-[background-color,transform] duration-150 ${
+                      idx !== 0 ? "border-t border-[var(--border-subtle)]" : ""
+                    } ${
+                      onSelectNews || item.url
+                        ? "cursor-pointer rounded-[var(--radius-control)] px-2 hover:bg-[var(--control-bg)] active:scale-[0.99]"
+                        : ""
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      {primary && (
+                        <div className="relative mt-0.5 h-12 w-[72px] shrink-0 overflow-hidden rounded-[6px] border border-[var(--border-subtle)] bg-[var(--control-bg)]">
+                          {primary.mediaType === "VIDEO" ? (
+                            <>
+                              {primary.thumbnailUrl ? (
+                                <img
+                                  src={primary.thumbnailUrl}
+                                  alt={item.title}
+                                  loading="lazy"
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="h-full w-full bg-[var(--control-bg)]" />
+                              )}
+                              <span
+                                className="absolute inset-0 flex items-center justify-center bg-black/25"
+                                aria-hidden="true"
+                              >
+                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white">
+                                  <Play className="ml-0.5 h-3 w-3 fill-current" />
+                                </span>
+                              </span>
+                            </>
+                          ) : (
+                            <img
+                              src={primary.url}
+                              alt={item.title}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                          )}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          {item.isPinned && (
+                            <Pin
+                              className="h-3 w-3 shrink-0 text-[var(--accent-text)]"
+                              aria-label={lang === "en" ? "Pinned" : "Закреплено"}
+                            />
+                          )}
+                          <h3 className="truncate text-[13px] font-semibold leading-snug text-[var(--text-primary)]">
+                            {item.title}
+                          </h3>
+                        </div>
+                        <div className="mt-0.5 text-[11px] tabular-nums text-[var(--text-muted)]">
+                          {formatNewsDate(item.publishedAt, lang)}
+                        </div>
+                        <p className="select-text mt-1 line-clamp-2 text-[12px] leading-relaxed text-[var(--text-secondary)]">
+                          {item.summary}
+                        </p>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })
             )}
           </div>
         </Surface>
