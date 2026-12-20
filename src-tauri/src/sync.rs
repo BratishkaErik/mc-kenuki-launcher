@@ -116,7 +116,7 @@ pub async fn fetch_manifest_with_fallback(
     let url = format!("{API_BASE_URL}/servers/{server_slug}/manifest");
     let mut req = client.get(&url);
     if let Some(tok) = access_token {
-        req = req.bearer_auth(tok);
+        req = req.header("X-Yggdrasil-Token", tok);
     }
 
     match req.send().await {

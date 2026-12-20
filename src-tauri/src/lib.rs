@@ -115,7 +115,7 @@ async fn fetch_servers() -> Result<serde_json::Value, String> {
         .map_err(|e| e.to_string())?;
     let mut req = client.get(format!("{API_BASE_URL}/servers"));
     if let Some(session) = load_config().session {
-        req = req.bearer_auth(session.access_token);
+        req = req.header("X-Yggdrasil-Token", session.access_token);
     }
     let resp = req.send().await.map_err(|e| e.to_string())?;
     if !resp.status().is_success() {
@@ -143,7 +143,7 @@ async fn submit_access_request(
     });
     let resp = client
         .post(format!("{API_BASE_URL}/servers/{server_slug}/requests"))
-        .bearer_auth(session.access_token)
+        .header("X-Yggdrasil-Token", session.access_token)
         .json(&body)
         .send()
         .await
