@@ -180,6 +180,19 @@ export function ServerDashboard({
     }
   };
 
+  const hasPendingAccessRequest = servers.some(
+    (s) => !s.isPublic && !s.hasAccess && s.myRequestStatus === "PENDING",
+  );
+
+  // Poll every 10 seconds while any private server access request is pending approval
+  useEffect(() => {
+    if (!hasPendingAccessRequest) return;
+    const id = window.setInterval(() => {
+      void loadServers();
+    }, 10_000);
+    return () => window.clearInterval(id);
+  }, [hasPendingAccessRequest, loadServers]);
+
   const activeServer = servers.find((s) => s.slug === selectedSlug) ?? servers[0] ?? null;
   const isLocked = Boolean(activeServer && !activeServer.isPublic && !activeServer.hasAccess);
 

@@ -73,6 +73,11 @@ export default function App() {
     refreshAll,
     checkUpdates,
   } = useServerFeed();
+
+  // Immediately re-fetch server list & access flags when auth session changes (login/logout)
+  useEffect(() => {
+    void refreshServers();
+  }, [session?.uuid, refreshServers]);
   const {
     hasOffline,
     launchBusy,

@@ -62,7 +62,7 @@ fn ensure_options_txt(path: &Path, launcher_locale: &str) -> Result<(), String> 
 }
 
 fn ensure_servers_dat(path: &Path, server_name: &str, server_ip: &str) -> Result<(), String> {
-    if path.exists() || server_ip.trim().is_empty() {
+    if server_ip.trim().is_empty() {
         return Ok(());
     }
     let display_name = if server_name.trim().is_empty() {
@@ -147,7 +147,7 @@ mod tests {
     }
 
     #[test]
-    fn preserves_existing_lang_and_servers() {
+    fn preserves_existing_lang_and_overwrites_servers_dat() {
         let dir = std::env::temp_dir().join(format!("kenuki_test_keep_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
@@ -155,7 +155,7 @@ mod tests {
         fs::write(dir.join("options.txt"), "lang:en_us\nfov:90\n").unwrap();
         fs::write(dir.join("servers.dat"), b"custom").unwrap();
 
-        ensure_first_run_defaults(&dir, "ru", "Techno Warfare", "mc.kenuki.dev", 25565).unwrap();
+        ensure_first_run_defaults(&dir, "ru", "Example Pack", "play.example.com", 25565).unwrap();
 
         let opts = fs::read_to_string(dir.join("options.txt")).unwrap();
         assert!(opts.contains("lang:en_us"));
@@ -164,7 +164,11 @@ mod tests {
         assert!(opts.contains("onboardAccessibility:false"));
         assert!(opts.contains("skipMultiplayerWarning:true"));
 
-        assert_eq!(fs::read(dir.join("servers.dat")).unwrap(), b"custom");
+        let dat = fs::read(dir.join("servers.dat")).unwrap();
+        assert_ne!(dat, b"custom");
+        assert_eq!(dat[0], 0x0A); // root TAG_Compound
+        assert!(dat.windows(b"Example Pack".len()).any(|w| w == b"Example Pack"));
+        assert!(dat.windows(b"play.example.com".len()).any(|w| w == b"play.example.com"));
 
         let _ = fs::remove_dir_all(&dir);
     }

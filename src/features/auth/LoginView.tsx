@@ -14,7 +14,7 @@ interface LoginViewProps {
     signInBtn: string;
     waitingBrowser: string;
     cancel: string;
-    onlineLine: (online: number, max: number) => string;
+    playersCount: (n: number) => string;
   };
   onLogin: () => void;
   onCancel: () => void;
@@ -85,7 +85,7 @@ export function LoginView({
               }}
             />
             <span className="tabular-nums">
-              mc.kenuki.dev — {labels.onlineLine(status.playersOnline, status.maxPlayers)}
+              mc.kenuki.dev — {labels.playersCount(status.playersOnline)}
             </span>
           </div>
         )}
