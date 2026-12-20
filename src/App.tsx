@@ -62,12 +62,14 @@ export default function App() {
     logout,
   } = useAuth();
   const {
+    servers,
     status,
     statusChecking,
     apiReachable,
     news,
     appVersion,
     availableUpdate,
+    refreshServers,
     refreshAll,
     checkUpdates,
   } = useServerFeed();
@@ -292,6 +294,7 @@ export default function App() {
               <main className="flex min-h-0 flex-1 flex-col px-6 pb-4 pt-1">
                 <ServerDashboard
                   skipEnterAnim={hasSessionHint}
+                  servers={servers}
                   status={effectiveStatus}
                   statusChecking={statusChecking}
                   apiReachable={effectiveApiReachable}
@@ -299,6 +302,7 @@ export default function App() {
                   lang={lang}
                   labels={t}
                   onRetryStatus={refreshAll}
+                  onRefreshServers={refreshServers}
                   onSelectNews={(item) => setSelectedNews(item)}
                 />
               </main>

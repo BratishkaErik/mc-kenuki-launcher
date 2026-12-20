@@ -3,10 +3,21 @@ use std::path::Path;
 
 /// Seed safe Minecraft client defaults (`options.txt` and `servers.dat`) without
 /// clobbering existing player preferences.
-pub fn ensure_first_run_defaults(game_dir: &Path, launcher_locale: &str) -> Result<(), String> {
+pub fn ensure_first_run_defaults(
+    game_dir: &Path,
+    launcher_locale: &str,
+    server_name: &str,
+    server_host: &str,
+    server_port: u16,
+) -> Result<(), String> {
     fs::create_dir_all(game_dir).map_err(|e| e.to_string())?;
     ensure_options_txt(&game_dir.join("options.txt"), launcher_locale)?;
-    ensure_servers_dat(&game_dir.join("servers.dat"))?;
+    let server_ip = if server_port == 25565 {
+        server_host.to_string()
+    } else {
+        format!("{server_host}:{server_port}")
+    };
+    ensure_servers_dat(&game_dir.join("servers.dat"), server_name, &server_ip)?;
     Ok(())
 }
 
@@ -50,11 +61,16 @@ fn ensure_options_txt(path: &Path, launcher_locale: &str) -> Result<(), String> 
     fs::write(path, updated).map_err(|e| e.to_string())
 }
 
-fn ensure_servers_dat(path: &Path) -> Result<(), String> {
-    if path.exists() {
+fn ensure_servers_dat(path: &Path, server_name: &str, server_ip: &str) -> Result<(), String> {
+    if path.exists() || server_ip.trim().is_empty() {
         return Ok(());
     }
-    let bytes = encode_default_servers_dat("KenukiMC", "mc.kenuki.dev");
+    let display_name = if server_name.trim().is_empty() {
+        server_ip
+    } else {
+        server_name
+    };
+    let bytes = encode_default_servers_dat(display_name, server_ip);
     fs::write(path, bytes).map_err(|e| e.to_string())
 }
 
@@ -114,7 +130,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kenuki_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
 
-        ensure_first_run_defaults(&dir, "ru").unwrap();
+        ensure_first_run_defaults(&dir, "ru", "RLCraft", "rlcraft.example.com", 25565).unwrap();
 
         let opts = fs::read_to_string(dir.join("options.txt")).unwrap();
         assert!(opts.contains("lang:ru_ru"));
@@ -124,7 +140,8 @@ mod tests {
         let dat = fs::read(dir.join("servers.dat")).unwrap();
         assert_eq!(dat[0], 0x0A); // root TAG_Compound
         assert_eq!(&dat[dat.len() - 2..], &[0x00, 0x00]); // double TAG_End
-        assert!(dat.windows(b"mc.kenuki.dev".len()).any(|w| w == b"mc.kenuki.dev"));
+        assert!(dat.windows(b"RLCraft".len()).any(|w| w == b"RLCraft"));
+        assert!(dat.windows(b"rlcraft.example.com".len()).any(|w| w == b"rlcraft.example.com"));
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -138,7 +155,7 @@ mod tests {
         fs::write(dir.join("options.txt"), "lang:en_us\nfov:90\n").unwrap();
         fs::write(dir.join("servers.dat"), b"custom").unwrap();
 
-        ensure_first_run_defaults(&dir, "ru").unwrap();
+        ensure_first_run_defaults(&dir, "ru", "Techno Warfare", "mc.kenuki.dev", 25565).unwrap();
 
         let opts = fs::read_to_string(dir.join("options.txt")).unwrap();
         assert!(opts.contains("lang:en_us"));

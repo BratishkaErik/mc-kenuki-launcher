@@ -4,26 +4,42 @@ import { invoke } from "@tauri-apps/api/core";
 import { check } from "@tauri-apps/plugin-updater";
 import { API_URL } from "../../config";
 import { LauncherUpdateInfo, NewsItem, ServerStatus } from "../../types";
+import type { LauncherServerSummary } from "./ServerSelector";
 
-const FEED_CACHE_KEY = "kenuki_feed_cache_v1";
+const FEED_CACHE_KEY = "kenuki_feed_cache_v2";
 
 interface CachedFeed {
-  status: ServerStatus | null;
+  servers: LauncherServerSummary[];
   news: NewsItem[];
 }
 
 function readCachedFeed(): CachedFeed {
   try {
     const raw = localStorage.getItem(FEED_CACHE_KEY);
-    if (!raw) return { status: null, news: [] };
+    if (!raw) return { servers: [], news: [] };
     const parsed = JSON.parse(raw) as Partial<CachedFeed>;
     return {
-      status: parsed.status ?? null,
+      servers: Array.isArray(parsed.servers) ? parsed.servers : [],
       news: Array.isArray(parsed.news) ? parsed.news : [],
     };
   } catch {
-    return { status: null, news: [] };
+    return { servers: [], news: [] };
   }
+}
+
+function toLegacyStatus(servers: LauncherServerSummary[]): ServerStatus | null {
+  if (servers.length === 0) return null;
+  const totalOnline = servers.reduce((sum, s) => sum + (s.online ? s.playersOnline : 0), 0);
+  const firstOnline = servers.find((s) => s.online) ?? servers[0];
+  return {
+    online: servers.some((s) => s.online),
+    playersOnline: totalOnline,
+    maxPlayers: 0,
+    minecraftVersion: firstOnline.gameVersion,
+    loaderVersion: firstOnline.loaderType,
+    tps: 20,
+    players: firstOnline.players ?? [],
+  };
 }
 
 function writeCachedFeed(patch: Partial<CachedFeed>): void {
@@ -37,7 +53,10 @@ function writeCachedFeed(patch: Partial<CachedFeed>): void {
 
 export function useServerFeed() {
   const [initialCache] = useState<CachedFeed>(() => readCachedFeed());
-  const [status, setStatus] = useState<ServerStatus | null>(initialCache.status);
+  const [servers, setServers] = useState<LauncherServerSummary[]>(initialCache.servers);
+  const [status, setStatus] = useState<ServerStatus | null>(() =>
+    toLegacyStatus(initialCache.servers),
+  );
   const [statusChecking, setStatusChecking] = useState(false);
   const [initialStatusReady, setInitialStatusReady] = useState(false);
   const [apiReachable, setApiReachable] = useState(true);
@@ -48,26 +67,25 @@ export function useServerFeed() {
   const fetchStatus = useCallback(async () => {
     setStatusChecking(true);
     try {
-      let data: ServerStatus | null = null;
+      let list: LauncherServerSummary[] | null = null;
       try {
-        data = await invoke<ServerStatus>("get_server_status");
+        list = await invoke<LauncherServerSummary[]>("fetch_servers");
       } catch {
-        const res = await fetch(`${API_URL}/server/status`);
+        const res = await fetch(`${API_URL}/servers`);
         if (res.ok) {
-          data = (await res.json()) as ServerStatus;
+          list = (await res.json()) as LauncherServerSummary[];
         }
       }
-      if (data) {
-        setStatus(data);
+      if (Array.isArray(list)) {
+        setServers(list);
+        setStatus(toLegacyStatus(list));
         setApiReachable(true);
-        writeCachedFeed({ status: data });
+        writeCachedFeed({ servers: list });
       } else {
-        setStatus(null);
         const reachable = await invoke<boolean>("check_api_reachable").catch(() => false);
         setApiReachable(reachable);
       }
     } catch {
-      setStatus(null);
       const reachable = await invoke<boolean>("check_api_reachable").catch(() => false);
       setApiReachable(reachable);
     } finally {
@@ -197,7 +215,7 @@ export function useServerFeed() {
 
     const statusPollId = window.setInterval(() => {
       void fetchStatus();
-    }, 30_000);
+    }, 25_000);
 
     const releasesPollId = window.setInterval(() => {
       void fetchNewsOrReleases();
@@ -211,6 +229,7 @@ export function useServerFeed() {
   }, [fetchStatus, fetchNewsOrReleases]);
 
   return {
+    servers,
     status,
     statusChecking,
     initialStatusReady,
@@ -218,6 +237,7 @@ export function useServerFeed() {
     news,
     appVersion,
     availableUpdate,
+    refreshServers: fetchStatus,
     refreshAll: () => {
       void fetchStatus();
       void fetchNewsOrReleases();

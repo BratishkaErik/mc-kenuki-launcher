@@ -31,6 +31,7 @@ const LOADER_LABELS: Record<string, string> = {
 };
 
 interface ServerDashboardProps {
+  servers?: LauncherServerSummary[];
   status: ServerStatus | null;
   statusChecking: boolean;
   apiReachable?: boolean;
@@ -53,6 +54,7 @@ interface ServerDashboardProps {
     newsEmpty: string;
   };
   onRetryStatus: () => void;
+  onRefreshServers?: () => Promise<void> | void;
   onSelectNews?: (item: NewsItem) => void;
 }
 
@@ -76,6 +78,7 @@ function StatusDot({ online }: { online: boolean }) {
 }
 
 export function ServerDashboard({
+  servers: liveServers,
   status,
   statusChecking,
   apiReachable = true,
@@ -84,9 +87,11 @@ export function ServerDashboard({
   skipEnterAnim = false,
   labels,
   onRetryStatus,
+  onRefreshServers,
   onSelectNews,
 }: ServerDashboardProps) {
-  const [servers, setServers] = useState<LauncherServerSummary[]>([]);
+  const [localServers, setLocalServers] = useState<LauncherServerSummary[]>([]);
+  const servers = liveServers && liveServers.length > 0 ? liveServers : localServers;
   const [selectedSlug, setSelectedSlug] = useState<string>("");
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
@@ -97,27 +102,40 @@ export function ServerDashboard({
 
   const loadServers = useCallback(async () => {
     try {
-      const [list, saved] = await Promise.all([
-        invoke<LauncherServerSummary[]>("fetch_servers"),
-        invoke<string>("get_selected_server"),
-      ]);
-      setServers(list);
-      const activeSlug =
-        saved && list.some((s) => s.slug === saved)
-          ? saved
-          : list[0]?.slug ?? "";
-      setSelectedSlug(activeSlug);
-      if (activeSlug && activeSlug !== saved) {
-        void invoke("select_server", { serverSlug: activeSlug }).catch(() => {});
+      if (onRefreshServers) {
+        await onRefreshServers();
+      } else {
+        const list = await invoke<LauncherServerSummary[]>("fetch_servers");
+        setLocalServers(list);
       }
     } catch {
       // Keep graceful offline fallback
     }
-  }, []);
+  }, [onRefreshServers]);
 
   useEffect(() => {
-    void loadServers();
-  }, [loadServers]);
+    let active = true;
+    invoke<string>("get_selected_server")
+      .then((saved) => {
+        if (!active || servers.length === 0) return;
+        const activeSlug =
+          saved && servers.some((s) => s.slug === saved)
+            ? saved
+            : servers[0]?.slug ?? "";
+        setSelectedSlug(activeSlug);
+        if (activeSlug && activeSlug !== saved) {
+          void invoke("select_server", { serverSlug: activeSlug }).catch(() => {});
+        }
+      })
+      .catch(() => {
+        if (active && servers[0]) {
+          setSelectedSlug(servers[0].slug);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [servers]);
 
   useEffect(() => {
     if (!selectorOpen) return;

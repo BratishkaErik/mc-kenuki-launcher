@@ -304,24 +304,6 @@ fn has_offline_client() -> bool {
 }
 
 #[tauri::command]
-async fn get_server_status() -> Result<serde_json::Value, String> {
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(8))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let resp = client
-        .get(format!("{API_BASE_URL}/server/status"))
-        .send()
-        .await
-        .map_err(|e| format!("Status request failed: {e}"))?
-        .error_for_status()
-        .map_err(|e| format!("Status HTTP error: {e}"))?;
-    resp.json::<serde_json::Value>()
-        .await
-        .map_err(|e| format!("Invalid status JSON: {e}"))
-}
-
-#[tauri::command]
 async fn get_launcher_releases() -> Result<serde_json::Value, String> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(10))
@@ -521,7 +503,35 @@ async fn sync_and_launch(
             let _ = save_config(&next_cfg);
         }
 
-        mc_defaults::ensure_first_run_defaults(&target_dir, resolve_rust_locale(&next_cfg.language))?;
+        let server_display_name = if online {
+            fetch_servers()
+                .await
+                .ok()
+                .and_then(|v| {
+                    v.as_array().and_then(|arr| {
+                        arr.iter()
+                            .find(|item| {
+                                item.get("slug")
+                                    .and_then(|s| s.as_str())
+                                    .map(|s| s.eq_ignore_ascii_case(&server_slug))
+                                    .unwrap_or(false)
+                            })
+                            .and_then(|item| item.get("name").and_then(|n| n.as_str()))
+                            .map(|s| s.to_string())
+                    })
+                })
+                .unwrap_or_else(|| server_slug.clone())
+        } else {
+            server_slug.clone()
+        };
+
+        mc_defaults::ensure_first_run_defaults(
+            &target_dir,
+            resolve_rust_locale(&next_cfg.language),
+            &server_display_name,
+            &manifest.server_host,
+            manifest.server_port,
+        )?;
 
         launch::launch_game(
             &app,
@@ -631,7 +641,6 @@ pub fn run() {
             get_settings,
             save_settings,
             has_offline_client,
-            get_server_status,
             get_launcher_releases,
             check_api_reachable,
             login_with_sso,
