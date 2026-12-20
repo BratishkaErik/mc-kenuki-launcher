@@ -1,6 +1,6 @@
 use crate::java::resolve_gui_java;
 use crate::models::{
-    clear_taskbar_progress, data_dir, emit_progress, game_dir, LauncherManifest, LauncherSession,
+    clear_taskbar_progress, data_dir, emit_progress, LauncherManifest, LauncherSession,
     ProgressEvent,
     make_tasks,
 };
@@ -19,6 +19,8 @@ struct VersionProfile {
     inherits_from: Option<String>,
     libraries: Option<Vec<VersionLibrary>>,
     arguments: Option<VersionArguments>,
+    #[serde(rename = "minecraftArguments")]
+    minecraft_arguments: Option<String>,
     #[serde(rename = "assetIndex")]
     asset_index: Option<AssetIndexId>,
 }
@@ -64,6 +66,7 @@ struct VersionArguments {
 
 pub fn launch_game(
     app: &AppHandle,
+    root: &Path,
     java_bin: &Path,
     injector_jar: &Path,
     manifest: &LauncherManifest,
@@ -71,14 +74,18 @@ pub fn launch_game(
     ram_mb: u32,
     connect_to_server: bool,
 ) -> Result<(), String> {
-    let root = game_dir()?;
-    let neoforge_id = format!("neoforge-{}", manifest.neoforge_version);
-    let nf_profile = read_profile(&root, &neoforge_id)?;
+    let is_forge = manifest.loader_type.eq_ignore_ascii_case("FORGE");
+    let loader_id = if is_forge {
+        format!("{}-forge-{}", manifest.minecraft_version, manifest.neoforge_version)
+    } else {
+        format!("neoforge-{}", manifest.neoforge_version)
+    };
+    let nf_profile = read_profile(root, &loader_id)?;
     let base_id = nf_profile
         .inherits_from
         .clone()
         .unwrap_or_else(|| manifest.minecraft_version.clone());
-    let base_profile = read_profile(&root, &base_id)?;
+    let base_profile = read_profile(root, &base_id)?;
 
     let main_class = nf_profile
         .main_class
@@ -96,12 +103,22 @@ pub fn launch_game(
     let mut cp_entries = Vec::new();
     let mut seen = HashSet::new();
 
-    collect_libraries(&root, &nf_profile, &mut cp_entries, &mut seen);
-    collect_libraries(&root, &base_profile, &mut cp_entries, &mut seen);
+    collect_libraries(root, &nf_profile, &mut cp_entries, &mut seen);
+    collect_libraries(root, &base_profile, &mut cp_entries, &mut seen);
 
-    // NeoForge loads its transformed SRG client JAR as module `minecraft`;
-    // adding vanilla `versions/<mc>/<mc>.jar` to -cp creates a duplicate automatic module `_1._21._1`
-    // and crashes ModLauncher ModuleLayerHandler.
+    // Legacy Forge (1.12.2) requires the vanilla client JAR on -cp.
+    // Modern NeoForge (1.21.1) loads its transformed SRG client JAR as module `minecraft`;
+    // adding vanilla `versions/<mc>/<mc>.jar` would crash ModLauncher ModuleLayerHandler.
+    if is_forge {
+        let base_jar = root.join("versions").join(&base_id).join(format!("{base_id}.jar"));
+        if base_jar.exists() {
+            let s = base_jar.to_string_lossy().into_owned();
+            if seen.insert(s.clone()) {
+                cp_entries.push(s);
+            }
+        }
+    }
+
     let classpath = cp_entries.join(cp_sep);
     let libraries_dir = root.join("libraries").to_string_lossy().into_owned();
     let natives_dir = root.join("natives");
@@ -123,11 +140,11 @@ pub fn launch_game(
                 append_jvm_arg_value(
                     val,
                     &mut jvm_args,
-                    &root,
+                    root,
                     &libraries_dir,
                     &natives_dir,
                     &classpath,
-                    &neoforge_id,
+                    &loader_id,
                     cp_sep,
                 );
             }
@@ -143,34 +160,57 @@ pub fn launch_game(
     }
 
     let mut game_args = Vec::new();
-    if let Some(args) = nf_profile.arguments.as_ref().and_then(|a| a.game.as_ref()) {
-        for val in args {
-            if let Some(s) = val.as_str() {
-                game_args.push(s.to_string());
+    if let Some(legacy_args) = nf_profile
+        .minecraft_arguments
+        .as_deref()
+        .or(base_profile.minecraft_arguments.as_deref())
+    {
+        let assets_dir = root.join("assets").to_string_lossy().into_owned();
+        let game_dir_str = root.to_string_lossy().into_owned();
+        for token in legacy_args.split_whitespace() {
+            let resolved = token
+                .replace("${auth_player_name}", &session.username)
+                .replace("${version_name}", &loader_id)
+                .replace("${game_directory}", &game_dir_str)
+                .replace("${assets_root}", &assets_dir)
+                .replace("${assets_index_name}", &asset_index)
+                .replace("${auth_uuid}", &session.uuid)
+                .replace("${auth_access_token}", &session.access_token)
+                .replace("${user_type}", "mojang")
+                .replace("${version_type}", "release")
+                .replace("${user_properties}", "{}");
+            game_args.push(resolved);
+        }
+    } else {
+        if let Some(args) = nf_profile.arguments.as_ref().and_then(|a| a.game.as_ref()) {
+            for val in args {
+                if let Some(s) = val.as_str() {
+                    game_args.push(s.to_string());
+                }
             }
         }
-    }
 
-    game_args.extend([
-        "--username".to_string(),
-        session.username.clone(),
-        "--version".to_string(),
-        neoforge_id.clone(),
-        "--gameDir".to_string(),
-        root.to_string_lossy().into_owned(),
-        "--assetsDir".to_string(),
-        root.join("assets").to_string_lossy().into_owned(),
-        "--assetIndex".to_string(),
-        asset_index,
-        "--uuid".to_string(),
-        session.uuid.clone(),
-        "--accessToken".to_string(),
-        session.access_token.clone(),
-        "--userType".to_string(),
-        "mojang".to_string(),
-        "--versionType".to_string(),
-        "release".to_string(),
-    ]);
+        game_args.extend([
+            "--username".to_string(),
+            session.username.clone(),
+            "--version".to_string(),
+            loader_id.clone(),
+            "--gameDir".to_string(),
+            root.to_string_lossy().into_owned(),
+            "--assetsDir".to_string(),
+            root.join("assets").to_string_lossy().into_owned(),
+            "--assetIndex".to_string(),
+            asset_index,
+            "--uuid".to_string(),
+            session.uuid.clone(),
+            "--accessToken".to_string(),
+            session.access_token.clone(),
+            "--userType".to_string(),
+            "mojang".to_string(),
+            "--versionType".to_string(),
+            "release".to_string(),
+        ]);
+    }
 
     if connect_to_server {
         let is_legacy_connect = manifest

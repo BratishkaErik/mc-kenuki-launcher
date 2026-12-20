@@ -394,14 +394,18 @@ async fn verify_game_files(app: AppHandle) -> Result<(), String> {
     let res = async {
         let (manifest, online) =
             sync::fetch_manifest_with_fallback(&server_slug, token.as_deref()).await?;
-        let java_major = required_java_major(&manifest.minecraft_version);
+        let java_major = manifest
+            .java_version
+            .unwrap_or_else(|| required_java_major(&manifest.minecraft_version));
         let java_bin = java::ensure_java(&app, java_major).await?;
         let root = instance_dir(&server_slug)?;
-        if online && java_major >= 17 {
-            installer::ensure_neoforge_installed(
+        if online {
+            installer::ensure_loader_installed(
                 &app,
+                &root,
                 &java_bin,
                 &manifest.minecraft_version,
+                &manifest.loader_type,
                 &manifest.neoforge_version,
             )
             .await?;
@@ -467,14 +471,18 @@ async fn sync_and_launch(
             Some(session.access_token.as_str()),
         )
         .await?;
-        let java_major = required_java_major(&manifest.minecraft_version);
+        let java_major = manifest
+            .java_version
+            .unwrap_or_else(|| required_java_major(&manifest.minecraft_version));
         let java_bin = java::ensure_java(&app, java_major).await?;
         let target_dir = instance_dir(&server_slug)?;
-        if online && java_major >= 17 {
-            installer::ensure_neoforge_installed(
+        if online {
+            installer::ensure_loader_installed(
                 &app,
+                &target_dir,
                 &java_bin,
                 &manifest.minecraft_version,
+                &manifest.loader_type,
                 &manifest.neoforge_version,
             )
             .await?;
@@ -491,6 +499,7 @@ async fn sync_and_launch(
 
         launch::launch_game(
             &app,
+            &target_dir,
             &java_bin,
             &injector_jar,
             &manifest,

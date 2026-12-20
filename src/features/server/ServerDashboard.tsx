@@ -1,13 +1,34 @@
+import { useCallback, useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Pin, Play, RefreshCw } from "lucide-react";
-import { motion } from "motion/react";
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  Lock,
+  Pin,
+  Play,
+  RefreshCw,
+  Send,
+  Server,
+  X,
+} from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Badge, Button, Surface } from "../../components/ui";
 import { BLUEMAP_URL, SITE_HOST, SITE_URL, skinUrlForUuid } from "../../config";
 import { LangCode } from "../../i18n";
 import { NewsItem, ServerStatus } from "../../types";
 import { formatNewsDate } from "../../utils/dateFormat";
 import { SkinHead } from "../auth/SkinHead";
-import { ServerSelector } from "./ServerSelector";
+import type { LauncherServerSummary } from "./ServerSelector";
+
+const LOADER_LABELS: Record<string, string> = {
+  NEOFORGE: "NeoForge",
+  FORGE: "Forge",
+  FABRIC: "Fabric",
+  VANILLA: "Vanilla",
+};
 
 interface ServerDashboardProps {
   status: ServerStatus | null;
@@ -35,6 +56,25 @@ interface ServerDashboardProps {
   onSelectNews?: (item: NewsItem) => void;
 }
 
+function StatusDot({ online }: { online: boolean }) {
+  return (
+    <span className="relative flex h-2 w-2 items-center justify-center" aria-hidden="true">
+      {online && (
+        <span
+          className="status-halo-pulse absolute inset-[-3px] rounded-full"
+          style={{ backgroundColor: "var(--status-ok-text)" }}
+        />
+      )}
+      <span
+        className="relative h-1.5 w-1.5 rounded-full"
+        style={{
+          backgroundColor: online ? "var(--status-ok-text)" : "var(--text-muted)",
+        }}
+      />
+    </span>
+  );
+}
+
 export function ServerDashboard({
   status,
   statusChecking,
@@ -46,11 +86,99 @@ export function ServerDashboard({
   onRetryStatus,
   onSelectNews,
 }: ServerDashboardProps) {
-  const players = status?.players ?? [];
-  const totalOnline = status?.playersOnline ?? 0;
-  // API answered with online=false -> server is intentionally stopped/restarting (calm offline).
-  // Otherwise (!apiReachable or status===null) -> network/backend unreachable.
-  const isServerStopped = apiReachable && status !== null && !status.online;
+  const [servers, setServers] = useState<LauncherServerSummary[]>([]);
+  const [selectedSlug, setSelectedSlug] = useState<string>("techno-warfare");
+  const [selectorOpen, setSelectorOpen] = useState(false);
+  const [requestModalOpen, setRequestModalOpen] = useState(false);
+  const [requestMessage, setRequestMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [requestError, setRequestError] = useState<string | null>(null);
+
+  const loadServers = useCallback(async () => {
+    try {
+      const [list, saved] = await Promise.all([
+        invoke<LauncherServerSummary[]>("fetch_servers"),
+        invoke<string>("get_selected_server"),
+      ]);
+      setServers(list);
+      const activeSlug =
+        saved && list.some((s) => s.slug === saved)
+          ? saved
+          : list[0]?.slug ?? "techno-warfare";
+      setSelectedSlug(activeSlug);
+    } catch {
+      // Keep graceful offline fallback
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadServers();
+  }, [loadServers]);
+
+  useEffect(() => {
+    if (!selectorOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectorOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectorOpen]);
+
+  const handleSelectServer = async (srv: LauncherServerSummary) => {
+    setSelectedSlug(srv.slug);
+    setSelectorOpen(false);
+    setFeedback(null);
+    setRequestError(null);
+    try {
+      await invoke("select_server", { serverSlug: srv.slug });
+    } catch {
+      // ignore persistence error
+    }
+  };
+
+  const handleSubmitRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const active = servers.find((s) => s.slug === selectedSlug);
+    if (!active) return;
+    setSubmitting(true);
+    setRequestError(null);
+    try {
+      await invoke("submit_access_request", {
+        serverSlug: active.slug,
+        message: requestMessage.trim() || null,
+      });
+      setRequestMessage("");
+      setRequestModalOpen(false);
+      setFeedback(`Заявка на «${active.name}» отправлена!`);
+      await loadServers();
+    } catch (err) {
+      setRequestError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const activeServer = servers.find((s) => s.slug === selectedSlug) ?? servers[0] ?? null;
+  const isLocked = Boolean(activeServer && !activeServer.isPublic && !activeServer.hasAccess);
+  const isDefaultServer = !activeServer || activeServer.slug === "techno-warfare";
+
+  const displayOnline = activeServer
+    ? isDefaultServer
+      ? Boolean(status?.online ?? activeServer.online)
+      : activeServer.online
+    : Boolean(status?.online);
+  const players = isDefaultServer ? status?.players ?? [] : [];
+  const totalOnline = isDefaultServer
+    ? status?.playersOnline ?? activeServer?.playersOnline ?? 0
+    : activeServer?.playersOnline ?? 0;
+
+  const isServerStopped = apiReachable && (activeServer ? !displayOnline : status !== null && !status.online);
+  const loaderLabel = activeServer
+    ? `${(LOADER_LABELS[activeServer.loaderType] || activeServer.loaderType).toUpperCase()} ${activeServer.gameVersion}`
+    : status?.online
+      ? `NEOFORGE ${status.minecraftVersion}`
+      : "OFFLINE";
 
   return (
     <motion.section
@@ -59,10 +187,8 @@ export function ServerDashboard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -6 }}
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-      className="flex min-h-0 flex-1 flex-col"
+      className="relative flex min-h-0 flex-1 flex-col"
     >
-      <ServerSelector />
-
       {/* Bento Grid */}
       <div className="grid min-h-0 flex-1 grid-cols-[1.06fr_1fr] gap-4">
         {/* Left Column */}
@@ -70,7 +196,7 @@ export function ServerDashboard({
           {/* Server Card (Liquid Glass outer frame + crisp elevated hero tile) */}
           <div
             className={`relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-3 backdrop-blur-md saturate-150 transition-opacity duration-200 ${
-              status && !status.online ? "opacity-85" : ""
+              !displayOnline ? "opacity-85" : ""
             }`}
             style={{
               background: "rgba(255, 255, 255, 0.14)",
@@ -78,127 +204,151 @@ export function ServerDashboard({
             }}
           >
             <div className="flex flex-col gap-2.5">
-            {/* Top Status Row */}
-            <div className="flex items-center justify-between gap-2 px-0.5">
-              {status?.online ? (
-                <div
-                  className="flex items-center gap-2 text-[12px] font-semibold"
-                  style={{ color: "var(--status-ok-text)" }}
-                >
-                  <span
-                    className="relative flex h-2 w-2 items-center justify-center"
-                    aria-hidden="true"
+              {/* Top Status Row */}
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                {displayOnline ? (
+                  <div
+                    className="flex items-center gap-2 text-[12px] font-semibold"
+                    style={{ color: "var(--status-ok-text)" }}
                   >
-                    <span
-                      className="status-halo-pulse absolute inset-[-3px] rounded-full"
-                      style={{ backgroundColor: "var(--status-ok-text)" }}
-                    />
-                    <span
-                      className="relative h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: "var(--status-ok-text)" }}
-                    />
-                  </span>
-                  <span>{labels.serverOnlineStatus}</span>
-                </div>
-              ) : (
-                <div
-                  className={`flex items-center gap-2 text-[12px] font-semibold ${
-                    isServerStopped ? "text-[var(--text-muted)]" : ""
-                  }`}
-                  style={
-                    isServerStopped
-                      ? undefined
-                      : { color: "var(--status-warn-text)" }
-                  }
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      isServerStopped ? "bg-[var(--text-muted)]" : ""
+                    <StatusDot online />
+                    <span>{labels.serverOnlineStatus}</span>
+                  </div>
+                ) : (
+                  <div
+                    className={`flex items-center gap-2 text-[12px] font-semibold ${
+                      isServerStopped ? "text-[var(--text-muted)]" : ""
                     }`}
                     style={
                       isServerStopped
                         ? undefined
-                        : { backgroundColor: "var(--status-warn-text)" }
+                        : { color: "var(--status-warn-text)" }
                     }
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {isServerStopped
-                      ? labels.serverStatusOffline
-                      : labels.serverOffline}
-                  </span>
-                </div>
-              )}
-
-              <Badge tone="neutral">
-                {status?.online ? `NEOFORGE ${status.minecraftVersion}` : "OFFLINE"}
-              </Badge>
-            </div>
-
-            {/* Elevated Inner Server Hero Tile with CTA */}
-            <Surface
-              elevation={2}
-              radius="track"
-              glow
-              contentClassName="flex items-center justify-between gap-3 p-3"
-            >
-              <div className="min-w-0">
-                <div className="truncate text-[18px] font-bold leading-6 tracking-tight text-[var(--text-primary)]">
-                  {SITE_HOST}
-                </div>
-                <div className="mt-0.5 truncate text-[12px] text-[var(--text-secondary)]">
-                  {status?.online ? (
-                    <span className="ot-id">
-                      Minecraft {status.minecraftVersion}
+                  >
+                    <StatusDot online={false} />
+                    <span>
+                      {isServerStopped
+                        ? labels.serverStatusOffline
+                        : labels.serverOffline}
                     </span>
-                  ) : (
-                    labels.serverOfflineSub
+                  </div>
+                )}
+
+                <div className="flex items-center gap-1.5">
+                  {servers.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectorOpen(true)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[rgba(var(--accent-rgb),0.45)] bg-[rgba(var(--accent-rgb),0.14)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] transition hover:bg-[rgba(var(--accent-rgb),0.24)]"
+                    >
+                      <Server className="h-3 w-3" />
+                      <span>Выбрать другой сервер</span>
+                    </button>
                   )}
+                  <Badge tone="neutral">{displayOnline ? loaderLabel : "OFFLINE"}</Badge>
                 </div>
               </div>
 
-              {status?.online ? (
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void openUrl(SITE_URL)}
-                    className="group px-2.5"
-                  >
-                    <span>{labels.portal}</span>
-                    <span className="inline-block transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                      ↗
-                    </span>
-                  </Button>
+              {/* Elevated Inner Server Hero Tile with CTA */}
+              <Surface
+                elevation={2}
+                radius="track"
+                glow
+                contentClassName="flex items-center justify-between gap-3 p-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 truncate text-[18px] font-bold leading-6 tracking-tight text-[var(--text-primary)]">
+                    <span className="truncate">{activeServer?.name ?? SITE_HOST}</span>
+                    {activeServer && !activeServer.isPublic && (
+                      <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--status-warn-text)]" />
+                    )}
+                  </div>
+                  <div className="mt-0.5 truncate text-[12px] text-[var(--text-secondary)]">
+                    {isLocked ? (
+                      activeServer?.myRequestStatus === "PENDING" ? (
+                        <span className="inline-flex items-center gap-1 text-[var(--status-warn-text)]">
+                          <Clock className="h-3 w-3" /> Заявка на рассмотрении
+                        </span>
+                      ) : (
+                        "Приватный сервер — нужен доступ"
+                      )
+                    ) : displayOnline ? (
+                      <span className="ot-id">
+                        Minecraft {activeServer?.gameVersion ?? status?.minecraftVersion}
+                      </span>
+                    ) : (
+                      labels.serverOfflineSub
+                    )}
+                  </div>
+                </div>
+
+                {isLocked && activeServer?.myRequestStatus !== "PENDING" ? (
                   <Button
                     variant="primary"
                     size="sm"
-                    sheen
-                    onClick={() => void openUrl(BLUEMAP_URL)}
-                    className="group"
+                    onClick={() => {
+                      setRequestError(null);
+                      setRequestModalOpen(true);
+                    }}
+                    className="shrink-0"
                   >
-                    <span>{labels.worldMap}</span>
-                    <span className="inline-block transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                      ↗
-                    </span>
+                    <Send className="h-3.5 w-3.5" />
+                    <span>Подать заявку</span>
                   </Button>
+                ) : displayOnline ? (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void openUrl(SITE_URL)}
+                      className="group px-2.5"
+                    >
+                      <span>{labels.portal}</span>
+                      <span className="inline-block transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                        ↗
+                      </span>
+                    </Button>
+                    {(!activeServer || activeServer.mapUrl) && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        sheen
+                        onClick={() => void openUrl(activeServer?.mapUrl || BLUEMAP_URL)}
+                        className="group"
+                      >
+                        <span>{labels.worldMap}</span>
+                        <span className="inline-block transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                          ↗
+                        </span>
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      onRetryStatus();
+                      void loadServers();
+                    }}
+                    className="group shrink-0"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${
+                        statusChecking ? "animate-spin" : "group-hover:rotate-90"
+                      }`}
+                    />
+                    <span>{labels.retry}</span>
+                  </Button>
+                )}
+              </Surface>
+
+              {feedback && (
+                <div className="flex items-center gap-2 rounded-[var(--radius-control)] border border-[rgba(16,185,129,0.35)] bg-[rgba(16,185,129,0.12)] px-3 py-1.5 text-[12px] text-[var(--status-ok-text)]">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>{feedback}</span>
                 </div>
-              ) : (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={onRetryStatus}
-                  className="group shrink-0"
-                >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${
-                      statusChecking ? "animate-spin" : "group-hover:rotate-90"
-                    }`}
-                  />
-                  <span>{labels.retry}</span>
-                </Button>
               )}
-            </Surface>
             </div>
           </div>
 
@@ -215,7 +365,7 @@ export function ServerDashboard({
                 {labels.nowPlaying}
               </span>
               <span className="tabular-nums text-[12px] text-[var(--text-muted)]">
-                {status?.online
+                {displayOnline && isDefaultServer && status
                   ? labels.onlineFraction(totalOnline, status.maxPlayers)
                   : labels.playersCount(totalOnline)}
               </span>
@@ -364,6 +514,140 @@ export function ServerDashboard({
           </div>
         </Surface>
       </div>
+
+      {/* Spotlight Stack Full-Edge Glass Overlay */}
+      <AnimatePresence>
+        {selectorOpen && (
+          <motion.div
+            key="spotlight-selector"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 z-30 flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--border-default)] p-5 backdrop-blur-xl saturate-150"
+            style={{
+              background: "rgba(12, 16, 26, 0.72)",
+              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.14)",
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Server className="h-4 w-4 text-[var(--accent-text)]" />
+                <span className="text-[14px] font-bold text-white">Выбор сервера</span>
+                <Badge tone="neutral">
+                  {servers.reduce((acc, s) => acc + (s.online ? s.playersOnline : 0), 0)} онлайн
+                </Badge>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectorOpen(false)}
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/80 transition hover:bg-white/20 hover:text-white"
+                aria-label="Закрыть"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-2.5 overflow-y-auto py-1">
+              {servers.map((srv) => {
+                const isSelected = srv.slug === selectedSlug;
+                const srvLocked = !srv.isPublic && !srv.hasAccess;
+                return (
+                  <button
+                    key={srv.id}
+                    type="button"
+                    onClick={() => void handleSelectServer(srv)}
+                    className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition ${
+                      isSelected
+                        ? "border-[var(--accent)] bg-[rgba(var(--accent-rgb),0.18)]"
+                        : "border-white/12 bg-white/7 hover:border-white/25 hover:bg-white/12"
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <StatusDot online={srv.online} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-[13px] font-bold text-white">
+                          <span className="truncate">{srv.name}</span>
+                          {!srv.isPublic && (
+                            <Lock className="h-3 w-3 shrink-0 text-amber-300" />
+                          )}
+                        </div>
+                        <div className="text-[11px] text-white/60">
+                          {LOADER_LABELS[srv.loaderType] || srv.loaderType} {srv.gameVersion} · Java{" "}
+                          {srv.javaVersion}
+                          {srvLocked
+                            ? srv.myRequestStatus === "PENDING"
+                              ? " · Заявка отправлена"
+                              : " · Нужен доступ"
+                            : ""}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2 text-[12px] text-white/80">
+                      <span className="tabular-nums">{srv.online ? srv.playersOnline : 0}</span>
+                      {isSelected && <Check className="h-4 w-4 text-[var(--accent-text)]" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Access Request Modal */}
+      {requestModalOpen && activeServer && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+          <div
+            className="w-full max-w-md rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-5 shadow-2xl"
+            style={{ background: "var(--elev-3-bg)" }}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Server className="h-4 w-4 text-[var(--accent-text)]" />
+                <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                  Заявка на {activeServer.name}
+                </h3>
+                <Badge tone="warn">Приватный</Badge>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRequestModalOpen(false)}
+                className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitRequest} className="mt-4 space-y-3">
+              <textarea
+                rows={3}
+                maxLength={1000}
+                value={requestMessage}
+                onChange={(e) => setRequestMessage(e.target.value)}
+                placeholder="Почему хотите присоединиться к серверу? (необязательно)"
+                className="w-full rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--control-bg)] px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+              />
+              {requestError && (
+                <p className="text-xs text-[var(--status-danger-text)]">{requestError}</p>
+              )}
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" size="sm" onClick={() => setRequestModalOpen(false)}>
+                  Отмена
+                </Button>
+                <Button type="submit" variant="primary" size="sm" disabled={submitting}>
+                  {submitting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  <span>Отправить</span>
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </motion.section>
   );
 }

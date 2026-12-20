@@ -93,11 +93,19 @@ pub struct ManifestFileEntry {
     pub side: Option<String>,
 }
 
+fn default_loader_type() -> String {
+    "NEOFORGE".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LauncherManifest {
     pub minecraft_version: String,
     pub neoforge_version: String,
+    #[serde(default = "default_loader_type")]
+    pub loader_type: String,
+    #[serde(default)]
+    pub java_version: Option<u8>,
     pub server_host: String,
     pub server_port: u16,
     pub yggdrasil_url: String,

@@ -11,10 +11,17 @@ import { FormsOverlaysTab } from "./uikit/FormsOverlaysTab";
 import { FoundationsTab } from "./uikit/FoundationsTab";
 import { PatternsTab } from "./uikit/PatternsTab";
 import { PlaygroundTab } from "./uikit/PlaygroundTab";
+import { ServerSelectorTab } from "./uikit/ServerSelectorTab";
 
 type ThemeKind = "dark" | "light";
 type PaletteKind = "emerald" | "amethyst" | "amber";
-type ShowcaseTab = "foundations" | "buttons" | "forms" | "patterns" | "playground";
+type ShowcaseTab =
+  | "foundations"
+  | "buttons"
+  | "forms"
+  | "patterns"
+  | "selectors"
+  | "playground";
 
 export function UiKitShowcaseWindow() {
   const [theme, setTheme] = useState<ThemeKind>(
@@ -98,6 +105,7 @@ export function UiKitShowcaseWindow() {
                 { id: "buttons", label: "Кнопки и статусы" },
                 { id: "forms", label: "Форма и оверлеи" },
                 { id: "patterns", label: "Блоки лаунчера" },
+                { id: "selectors", label: "Селектор серверов" },
                 { id: "playground", label: "Песочница" },
               ]}
             />
@@ -108,6 +116,7 @@ export function UiKitShowcaseWindow() {
         {tab === "buttons" && <ButtonsBadgesTab />}
         {tab === "forms" && <FormsOverlaysTab />}
         {tab === "patterns" && <PatternsTab />}
+        {tab === "selectors" && <ServerSelectorTab />}
         {tab === "playground" && <PlaygroundTab />}
       </div>
     </div>

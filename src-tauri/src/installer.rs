@@ -77,6 +77,7 @@ struct AssetIndexInfo {
 #[derive(Deserialize)]
 struct VanillaLibrary {
     downloads: Option<LibraryDownloads>,
+    natives: Option<HashMap<String, String>>,
 }
 
 #[derive(Deserialize)]
@@ -94,6 +95,7 @@ struct AssetObjectEntry {
 #[derive(Deserialize)]
 struct LibraryDownloads {
     artifact: Option<LibraryArtifact>,
+    classifiers: Option<HashMap<String, LibraryArtifact>>,
 }
 
 #[derive(Deserialize)]
@@ -152,6 +154,22 @@ async fn download_bytes_with_retry(
     Err(format!("{last_err} (after {MAX_ATTEMPTS} attempts)"))
 }
 
+pub async fn ensure_loader_installed(
+    app: &AppHandle,
+    root: &Path,
+    java_bin: &Path,
+    mc_version: &str,
+    loader_type: &str,
+    loader_version: &str,
+) -> Result<(), String> {
+    if loader_type.eq_ignore_ascii_case("FORGE") {
+        ensure_forge_installed(app, root, java_bin, mc_version, loader_version).await
+    } else {
+        ensure_neoforge_installed_in(app, root, java_bin, mc_version, loader_version).await
+    }
+}
+
+#[allow(dead_code)]
 pub async fn ensure_neoforge_installed(
     app: &AppHandle,
     java_bin: &Path,
@@ -159,6 +177,16 @@ pub async fn ensure_neoforge_installed(
     neoforge_version: &str,
 ) -> Result<(), String> {
     let root = game_dir()?;
+    ensure_neoforge_installed_in(app, &root, java_bin, mc_version, neoforge_version).await
+}
+
+async fn ensure_neoforge_installed_in(
+    app: &AppHandle,
+    root: &Path,
+    java_bin: &Path,
+    mc_version: &str,
+    neoforge_version: &str,
+) -> Result<(), String> {
     let neoforge_id = format!("neoforge-{neoforge_version}");
     let neoforge_json = root
         .join("versions")
@@ -166,12 +194,12 @@ pub async fn ensure_neoforge_installed(
         .join(format!("{neoforge_id}.json"));
 
     if neoforge_json.exists() {
-        let asset_index_id = read_asset_index_id(&root, mc_version).unwrap_or_else(|| "17".to_string());
+        let asset_index_id = read_asset_index_id(root, mc_version).unwrap_or_else(|| "17".to_string());
         let index_file = root.join("assets").join("indexes").join(format!("{asset_index_id}.json"));
         if !index_file.exists() {
-            ensure_vanilla_base(app, &root, mc_version).await?;
+            ensure_vanilla_base(app, root, mc_version).await?;
         }
-        ensure_assets(app, &root, &asset_index_id).await?;
+        ensure_assets(app, root, &asset_index_id).await?;
         emit_game_progress(
             app,
             "neoforge",
@@ -183,8 +211,8 @@ pub async fn ensure_neoforge_installed(
         return Ok(());
     }
 
-    let asset_index_id = ensure_vanilla_base(app, &root, mc_version).await?;
-    ensure_assets(app, &root, &asset_index_id).await?;
+    let asset_index_id = ensure_vanilla_base(app, root, mc_version).await?;
+    ensure_assets(app, root, &asset_index_id).await?;
 
     emit_game_progress(
         app,
@@ -212,7 +240,7 @@ pub async fn ensure_neoforge_installed(
 
     let java_owned = java_bin.to_path_buf();
     let installer_owned = installer_jar.clone();
-    let root_owned = root.clone();
+    let root_owned = root.to_path_buf();
 
     emit_game_progress(
         app,
@@ -255,6 +283,181 @@ pub async fn ensure_neoforge_installed(
         "Готово",
     );
 
+    Ok(())
+}
+
+async fn ensure_forge_installed(
+    app: &AppHandle,
+    root: &Path,
+    java_bin: &Path,
+    mc_version: &str,
+    forge_version: &str,
+) -> Result<(), String> {
+    let forge_id = format!("{mc_version}-forge-{forge_version}");
+    let forge_json = root
+        .join("versions")
+        .join(&forge_id)
+        .join(format!("{forge_id}.json"));
+
+    let asset_index_id = ensure_vanilla_base(app, root, mc_version).await?;
+    ensure_assets(app, root, &asset_index_id).await?;
+    extract_legacy_natives(root, mc_version)?;
+
+    if forge_json.exists() {
+        emit_game_progress(
+            app,
+            "neoforge",
+            format!("Forge {forge_version} готов"),
+            48,
+            "done",
+            "Готово",
+        );
+        return Ok(());
+    }
+
+    emit_game_progress(
+        app,
+        "neoforge",
+        format!("Загрузка установщика Forge {forge_version}…"),
+        41,
+        "active",
+        "Forge",
+    );
+
+    let profiles_file = root.join("launcher_profiles.json");
+    if !profiles_file.exists() {
+        fs::write(&profiles_file, r#"{"profiles":{}}"#).map_err(|e| e.to_string())?;
+    }
+
+    let installer_url = format!(
+        "https://maven.minecraftforge.net/net/minecraftforge/forge/{mc_version}-{forge_version}/forge-{mc_version}-{forge_version}-installer.jar"
+    );
+    let installer_jar = root.join(format!("forge-{mc_version}-{forge_version}-installer.jar"));
+
+    let client = build_download_client()?;
+    let bytes = download_bytes_with_retry(&client, &installer_url, "Forge installer").await?;
+    fs::write(&installer_jar, &bytes).map_err(|e| e.to_string())?;
+
+    let java_owned = java_bin.to_path_buf();
+    let installer_owned = installer_jar.clone();
+    let root_owned = root.to_path_buf();
+
+    emit_game_progress(
+        app,
+        "neoforge",
+        format!("Установка Forge {forge_version}…"),
+        45,
+        "active",
+        "Установка",
+    );
+
+    let status = tokio::task::spawn_blocking(move || {
+        let mut cmd = Command::new(&java_owned);
+        cmd.arg("-jar")
+            .arg(&installer_owned)
+            .arg("--installClient")
+            .arg(&root_owned);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+        }
+        cmd.status()
+            .map_err(|e| format!("Failed to run Forge installer: {e}"))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    let _ = fs::remove_file(&installer_jar);
+
+    if !status.success() {
+        return Err(format!("Forge installer exited with code {status}"));
+    }
+
+    emit_game_progress(
+        app,
+        "neoforge",
+        format!("Forge {forge_version} установлен"),
+        49,
+        "done",
+        "Готово",
+    );
+
+    Ok(())
+}
+
+fn current_os_key() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "osx"
+    } else {
+        "linux"
+    }
+}
+
+fn extract_legacy_natives(root: &Path, mc_version: &str) -> Result<(), String> {
+    let version_json = root
+        .join("versions")
+        .join(mc_version)
+        .join(format!("{mc_version}.json"));
+    let Ok(raw) = fs::read_to_string(&version_json) else {
+        return Ok(());
+    };
+    let Ok(parsed) = serde_json::from_str::<VanillaVersionJson>(&raw) else {
+        return Ok(());
+    };
+    let os_key = current_os_key();
+    let libraries_dir = root.join("libraries");
+    let natives_dir = root.join("natives");
+    fs::create_dir_all(&natives_dir).map_err(|e| e.to_string())?;
+
+    for lib in parsed.libraries {
+        let Some(classifier) = lib.natives.as_ref().and_then(|m| m.get(os_key)) else {
+            continue;
+        };
+        let resolved_classifier = classifier.replace("${arch}", if cfg!(target_pointer_width = "64") { "64" } else { "32" });
+        let Some(artifact) = lib
+            .downloads
+            .as_ref()
+            .and_then(|d| d.classifiers.as_ref())
+            .and_then(|c| c.get(&resolved_classifier))
+        else {
+            continue;
+        };
+        let jar_path = libraries_dir.join(&artifact.path);
+        if !jar_path.exists() {
+            continue;
+        }
+        let Ok(file) = fs::File::open(&jar_path) else {
+            continue;
+        };
+        let Ok(mut archive) = zip::ZipArchive::new(file) else {
+            continue;
+        };
+        for i in 0..archive.len() {
+            let Ok(mut entry) = archive.by_index(i) else {
+                continue;
+            };
+            let Ok(raw_name) = entry.name() else {
+                continue;
+            };
+            let name = raw_name.to_string();
+            if entry.is_dir() || name.starts_with("META-INF/") || name.contains("..") {
+                continue;
+            }
+            let out_path = natives_dir.join(&name);
+            if out_path.exists() {
+                continue;
+            }
+            if let Some(parent) = out_path.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            if let Ok(mut out) = fs::File::create(&out_path) {
+                let _ = std::io::copy(&mut entry, &mut out);
+            }
+        }
+    }
     Ok(())
 }
 
@@ -343,16 +546,28 @@ async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> 
     }
 
     let libraries_dir = root.join("libraries");
-    let missing_libs: Vec<(String, PathBuf, u64)> = parsed
-        .libraries
-        .into_iter()
-        .filter_map(|lib| lib.downloads.and_then(|d| d.artifact))
-        .filter(|artifact| !libraries_dir.join(&artifact.path).exists())
-        .map(|artifact| {
-            let target = libraries_dir.join(&artifact.path);
-            (artifact.url, target, artifact.size)
-        })
-        .collect();
+    let os_key = current_os_key();
+    let mut missing_libs: Vec<(String, PathBuf, u64)> = Vec::new();
+    for lib in parsed.libraries {
+        if let Some(downloads) = lib.downloads {
+            if let Some(artifact) = downloads.artifact {
+                let target = libraries_dir.join(&artifact.path);
+                if !target.exists() {
+                    missing_libs.push((artifact.url, target, artifact.size));
+                }
+            }
+            if let Some(classifier) = lib.natives.as_ref().and_then(|m| m.get(os_key)) {
+                let resolved_classifier = classifier
+                    .replace("${arch}", if cfg!(target_pointer_width = "64") { "64" } else { "32" });
+                if let Some(native_art) = downloads.classifiers.as_ref().and_then(|c| c.get(&resolved_classifier)) {
+                    let target = libraries_dir.join(&native_art.path);
+                    if !target.exists() {
+                        missing_libs.push((native_art.url.clone(), target, native_art.size));
+                    }
+                }
+            }
+        }
+    }
 
     if !missing_libs.is_empty() {
         // Libraries are small/medium files: download concurrently for speed + live `speed_bps`,
