@@ -39,7 +39,7 @@ const LOADER_LABELS: Record<string, string> = {
 
 export function ServerSelector({ onServerChange }: ServerSelectorProps) {
   const [servers, setServers] = useState<LauncherServerSummary[]>([]);
-  const [selectedSlug, setSelectedSlug] = useState<string>("techno-warfare");
+  const [selectedSlug, setSelectedSlug] = useState<string>("");
   const [modalOpen, setModalOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -56,8 +56,11 @@ export function ServerSelector({ onServerChange }: ServerSelectorProps) {
       const activeSlug =
         saved && list.some((s) => s.slug === saved)
           ? saved
-          : list[0]?.slug ?? "techno-warfare";
+          : list[0]?.slug ?? "";
       setSelectedSlug(activeSlug);
+      if (activeSlug && activeSlug !== saved) {
+        void invoke("select_server", { serverSlug: activeSlug }).catch(() => {});
+      }
       const activeServer = list.find((s) => s.slug === activeSlug) ?? null;
       onServerChange?.(activeServer);
     } catch {

@@ -1,8 +1,7 @@
 use crate::java::resolve_gui_java;
 use crate::models::{
-    clear_taskbar_progress, data_dir, emit_progress, LauncherManifest, LauncherSession,
-    ProgressEvent,
-    make_tasks,
+    clear_taskbar_progress, data_dir, emit_progress, loader_version_id, make_tasks,
+    LauncherManifest, LauncherSession, ProgressEvent,
 };
 use serde::Deserialize;
 use std::collections::HashSet;
@@ -74,12 +73,8 @@ pub fn launch_game(
     ram_mb: u32,
     connect_to_server: bool,
 ) -> Result<(), String> {
-    let is_forge = manifest.loader_type.eq_ignore_ascii_case("FORGE");
-    let loader_id = if is_forge {
-        format!("{}-forge-{}", manifest.minecraft_version, manifest.neoforge_version)
-    } else {
-        format!("neoforge-{}", manifest.neoforge_version)
-    };
+    let loader_upper = manifest.loader_type.trim().to_ascii_uppercase();
+    let loader_id = loader_version_id(&loader_upper, &manifest.minecraft_version, &manifest.neoforge_version);
     let nf_profile = read_profile(root, &loader_id)?;
     let base_id = nf_profile
         .inherits_from
@@ -97,19 +92,22 @@ pub fn launch_game(
         .asset_index
         .as_ref()
         .map(|a| a.id.clone())
-        .unwrap_or_else(|| "17".to_string());
+        .unwrap_or_else(|| manifest.minecraft_version.clone());
 
     let cp_sep = if cfg!(windows) { ";" } else { ":" };
     let mut cp_entries = Vec::new();
     let mut seen = HashSet::new();
 
     collect_libraries(root, &nf_profile, &mut cp_entries, &mut seen);
-    collect_libraries(root, &base_profile, &mut cp_entries, &mut seen);
+    if loader_id != base_id {
+        collect_libraries(root, &base_profile, &mut cp_entries, &mut seen);
+    }
 
-    // Legacy Forge (1.12.2) requires the vanilla client JAR on -cp.
-    // Modern NeoForge (1.21.1) loads its transformed SRG client JAR as module `minecraft`;
+    // Legacy loaders (Forge, Vanilla) require the vanilla client JAR on -cp.
+    // Modern NeoForge loads its transformed SRG client JAR as module `minecraft`;
     // adding vanilla `versions/<mc>/<mc>.jar` would crash ModLauncher ModuleLayerHandler.
-    if is_forge {
+    let needs_vanilla_jar = loader_upper != "NEOFORGE";
+    if needs_vanilla_jar {
         let base_jar = root.join("versions").join(&base_id).join(format!("{base_id}.jar"));
         if base_jar.exists() {
             let s = base_jar.to_string_lossy().into_owned();

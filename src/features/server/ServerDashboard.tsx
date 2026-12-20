@@ -87,7 +87,7 @@ export function ServerDashboard({
   onSelectNews,
 }: ServerDashboardProps) {
   const [servers, setServers] = useState<LauncherServerSummary[]>([]);
-  const [selectedSlug, setSelectedSlug] = useState<string>("techno-warfare");
+  const [selectedSlug, setSelectedSlug] = useState<string>("");
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [requestMessage, setRequestMessage] = useState("");
@@ -105,8 +105,11 @@ export function ServerDashboard({
       const activeSlug =
         saved && list.some((s) => s.slug === saved)
           ? saved
-          : list[0]?.slug ?? "techno-warfare";
+          : list[0]?.slug ?? "";
       setSelectedSlug(activeSlug);
+      if (activeSlug && activeSlug !== saved) {
+        void invoke("select_server", { serverSlug: activeSlug }).catch(() => {});
+      }
     } catch {
       // Keep graceful offline fallback
     }
@@ -161,25 +164,16 @@ export function ServerDashboard({
 
   const activeServer = servers.find((s) => s.slug === selectedSlug) ?? servers[0] ?? null;
   const isLocked = Boolean(activeServer && !activeServer.isPublic && !activeServer.hasAccess);
-  const isDefaultServer = !activeServer || activeServer.slug === "techno-warfare";
 
-  const displayOnline = activeServer
-    ? isDefaultServer
-      ? Boolean(status?.online ?? activeServer.online)
-      : activeServer.online
-    : Boolean(status?.online);
-  const players = isDefaultServer
-    ? status?.players ?? activeServer?.players ?? []
-    : activeServer?.players ?? [];
-  const totalOnline = isDefaultServer
-    ? status?.playersOnline ?? activeServer?.playersOnline ?? 0
-    : activeServer?.playersOnline ?? 0;
+  const displayOnline = activeServer ? activeServer.online : Boolean(status?.online);
+  const players = activeServer ? activeServer.players ?? [] : status?.players ?? [];
+  const totalOnline = activeServer ? activeServer.playersOnline : status?.playersOnline ?? 0;
 
   const isServerStopped = apiReachable && (activeServer ? !displayOnline : status !== null && !status.online);
   const loaderLabel = activeServer
     ? `${(LOADER_LABELS[activeServer.loaderType] || activeServer.loaderType).toUpperCase()} ${activeServer.gameVersion}`
     : status?.online
-      ? `NEOFORGE ${status.minecraftVersion}`
+      ? status.minecraftVersion
       : "OFFLINE";
 
   return (
@@ -367,9 +361,7 @@ export function ServerDashboard({
                 {labels.nowPlaying}
               </span>
               <span className="tabular-nums text-[12px] text-[var(--text-muted)]">
-                {displayOnline && isDefaultServer && status
-                  ? labels.onlineFraction(totalOnline, status.maxPlayers)
-                  : labels.playersCount(totalOnline)}
+                {labels.playersCount(totalOnline)}
               </span>
             </div>
 

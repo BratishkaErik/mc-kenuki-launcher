@@ -8,7 +8,7 @@ mod models;
 mod sync;
 
 use models::{
-    clear_taskbar_progress, emit_progress, game_dir, instance_dir, load_config, make_tasks, save_config,
+    clear_taskbar_progress, data_dir, emit_progress, instance_dir, load_config, make_tasks, save_config,
     set_taskbar_error, LauncherSession, LauncherSettingsDto, ProgressEvent, API_BASE_URL,
 };
 use std::time::Duration;
@@ -92,7 +92,41 @@ fn get_selected_server() -> String {
     load_config()
         .selected_server_id
         .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "techno-warfare".to_string())
+        .unwrap_or_default()
+}
+
+fn active_instance_dir() -> Result<std::path::PathBuf, String> {
+    if let Some(slug) = load_config()
+        .selected_server_id
+        .filter(|s| !s.trim().is_empty())
+    {
+        return instance_dir(&slug);
+    }
+    let path = data_dir()?.join("instances");
+    std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+async fn resolve_server_slug() -> Result<String, String> {
+    if let Some(slug) = load_config()
+        .selected_server_id
+        .filter(|s| !s.trim().is_empty())
+    {
+        return Ok(slug);
+    }
+    let servers = fetch_servers().await?;
+    let slug = servers
+        .as_array()
+        .and_then(|arr| arr.first())
+        .and_then(|item| item.get("slug"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "Сервер не выбран. Выберите сервер в списке.".to_string())?;
+    let mut cfg = load_config();
+    cfg.selected_server_id = Some(slug.clone());
+    let _ = save_config(&cfg);
+    Ok(slug)
 }
 
 #[tauri::command]
@@ -228,7 +262,7 @@ fn save_ram_mb(ram_mb: u32) -> Result<(), String> {
 #[tauri::command]
 fn get_settings() -> LauncherSettingsDto {
     let cfg = load_config();
-    let dir = game_dir()
+    let dir = active_instance_dir()
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
     LauncherSettingsDto {
@@ -330,7 +364,7 @@ async fn login_with_sso(app: AppHandle) -> Result<LauncherSession, String> {
 
 #[tauri::command]
 fn open_game_dir(app: AppHandle) -> Result<(), String> {
-    let dir = game_dir()?;
+    let dir = active_instance_dir()?;
     app.opener()
         .open_path(dir.to_string_lossy().as_ref(), None::<&str>)
         .map_err(|e| e.to_string())
@@ -338,7 +372,7 @@ fn open_game_dir(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 fn open_logs_dir(app: AppHandle) -> Result<(), String> {
-    let base = game_dir()?;
+    let base = active_instance_dir()?;
     let logs = base.join("logs");
     let target = if logs.exists() { logs } else { base };
     app.opener()
@@ -365,11 +399,7 @@ fn required_java_major(mc_version: &str) -> u8 {
 #[tauri::command]
 async fn verify_game_files(app: AppHandle) -> Result<(), String> {
     let cfg = load_config();
-    let server_slug = cfg
-        .selected_server_id
-        .clone()
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "techno-warfare".to_string());
+    let server_slug = resolve_server_slug().await?;
     let token = cfg.session.as_ref().map(|s| s.access_token.clone());
 
     emit_progress(
@@ -459,11 +489,7 @@ async fn sync_and_launch(
         .ok_or_else(|| rust_i18n::t!("error.not_logged_in").to_string())?;
 
     let should_connect = connect_to_server.unwrap_or(true);
-    let server_slug = cfg
-        .selected_server_id
-        .clone()
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "techno-warfare".to_string());
+    let server_slug = resolve_server_slug().await?;
 
     let res = async {
         let (manifest, online) = sync::fetch_manifest_with_fallback(

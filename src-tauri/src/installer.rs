@@ -1,4 +1,4 @@
-use crate::models::{emit_progress, game_dir, make_tasks, ProgressEvent};
+use crate::models::{emit_progress, loader_version_id, make_tasks, ProgressEvent};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -78,6 +78,18 @@ struct AssetIndexInfo {
 struct VanillaLibrary {
     downloads: Option<LibraryDownloads>,
     natives: Option<HashMap<String, String>>,
+    rules: Option<Vec<LibraryRule>>,
+}
+
+#[derive(Deserialize)]
+struct LibraryRule {
+    action: String,
+    os: Option<LibraryRuleOs>,
+}
+
+#[derive(Deserialize)]
+struct LibraryRuleOs {
+    name: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -162,22 +174,25 @@ pub async fn ensure_loader_installed(
     loader_type: &str,
     loader_version: &str,
 ) -> Result<(), String> {
-    if loader_type.eq_ignore_ascii_case("FORGE") {
-        ensure_forge_installed(app, root, java_bin, mc_version, loader_version).await
-    } else {
-        ensure_neoforge_installed_in(app, root, java_bin, mc_version, loader_version).await
+    match loader_type.trim().to_ascii_uppercase().as_str() {
+        "FORGE" => ensure_forge_installed(app, root, java_bin, mc_version, loader_version).await,
+        "NEOFORGE" => ensure_neoforge_installed_in(app, root, java_bin, mc_version, loader_version).await,
+        "VANILLA" => {
+            let asset_index_id = ensure_vanilla_base(app, root, mc_version).await?;
+            ensure_assets(app, root, &asset_index_id).await?;
+            extract_legacy_natives(root, mc_version)?;
+            emit_game_progress(
+                app,
+                "vanilla",
+                format!("Minecraft {mc_version} готов"),
+                48,
+                "done",
+                "Готово",
+            );
+            Ok(())
+        }
+        other => Err(format!("Неподдерживаемый загрузчик: {other}")),
     }
-}
-
-#[allow(dead_code)]
-pub async fn ensure_neoforge_installed(
-    app: &AppHandle,
-    java_bin: &Path,
-    mc_version: &str,
-    neoforge_version: &str,
-) -> Result<(), String> {
-    let root = game_dir()?;
-    ensure_neoforge_installed_in(app, &root, java_bin, mc_version, neoforge_version).await
 }
 
 async fn ensure_neoforge_installed_in(
@@ -187,19 +202,16 @@ async fn ensure_neoforge_installed_in(
     mc_version: &str,
     neoforge_version: &str,
 ) -> Result<(), String> {
-    let neoforge_id = format!("neoforge-{neoforge_version}");
+    let neoforge_id = loader_version_id("NEOFORGE", mc_version, neoforge_version);
     let neoforge_json = root
         .join("versions")
         .join(&neoforge_id)
         .join(format!("{neoforge_id}.json"));
 
+    let asset_index_id = ensure_vanilla_base(app, root, mc_version).await?;
+    ensure_assets(app, root, &asset_index_id).await?;
+
     if neoforge_json.exists() {
-        let asset_index_id = read_asset_index_id(root, mc_version).unwrap_or_else(|| "17".to_string());
-        let index_file = root.join("assets").join("indexes").join(format!("{asset_index_id}.json"));
-        if !index_file.exists() {
-            ensure_vanilla_base(app, root, mc_version).await?;
-        }
-        ensure_assets(app, root, &asset_index_id).await?;
         emit_game_progress(
             app,
             "neoforge",
@@ -210,9 +222,6 @@ async fn ensure_neoforge_installed_in(
         );
         return Ok(());
     }
-
-    let asset_index_id = ensure_vanilla_base(app, root, mc_version).await?;
-    ensure_assets(app, root, &asset_index_id).await?;
 
     emit_game_progress(
         app,
@@ -293,7 +302,7 @@ async fn ensure_forge_installed(
     mc_version: &str,
     forge_version: &str,
 ) -> Result<(), String> {
-    let forge_id = format!("{mc_version}-forge-{forge_version}");
+    let forge_id = loader_version_id("FORGE", mc_version, forge_version);
     let forge_json = root
         .join("versions")
         .join(&forge_id)
@@ -396,6 +405,39 @@ fn current_os_key() -> &'static str {
     }
 }
 
+fn lib_rules_allow(rules: Option<&[LibraryRule]>) -> bool {
+    let Some(rules) = rules else {
+        return true;
+    };
+    if rules.is_empty() {
+        return true;
+    }
+    let os_key = current_os_key();
+    let mut allowed = false;
+    for rule in rules {
+        let os_matches = rule
+            .os
+            .as_ref()
+            .and_then(|o| o.name.as_deref())
+            .map(|name| name == os_key)
+            .unwrap_or(true);
+        if os_matches {
+            allowed = rule.action == "allow";
+        }
+    }
+    allowed
+}
+
+fn file_matches_size(path: &Path, expected_size: u64) -> bool {
+    let Ok(meta) = fs::metadata(path) else {
+        return false;
+    };
+    if meta.len() == 0 {
+        return false;
+    }
+    expected_size == 0 || meta.len() == expected_size
+}
+
 fn extract_legacy_natives(root: &Path, mc_version: &str) -> Result<(), String> {
     let version_json = root
         .join("versions")
@@ -413,6 +455,9 @@ fn extract_legacy_natives(root: &Path, mc_version: &str) -> Result<(), String> {
     fs::create_dir_all(&natives_dir).map_err(|e| e.to_string())?;
 
     for lib in parsed.libraries {
+        if !lib_rules_allow(lib.rules.as_deref()) {
+            continue;
+        }
         let Some(classifier) = lib.natives.as_ref().and_then(|m| m.get(os_key)) else {
             continue;
         };
@@ -461,64 +506,55 @@ fn extract_legacy_natives(root: &Path, mc_version: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn read_asset_index_id(root: &Path, mc_version: &str) -> Option<String> {
-    let version_json = root
-        .join("versions")
-        .join(mc_version)
-        .join(format!("{mc_version}.json"));
-    let raw = fs::read_to_string(version_json).ok()?;
-    let parsed: VanillaVersionJson = serde_json::from_str(&raw).ok()?;
-    Some(parsed.asset_index.id)
-}
-
 async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> Result<String, String> {
     let version_dir = root.join("versions").join(mc_version);
     let version_json_path = version_dir.join(format!("{mc_version}.json"));
     let client_jar_path = version_dir.join(format!("{mc_version}.jar"));
 
-    if version_json_path.exists() && client_jar_path.exists() {
-        if let Some(id) = read_asset_index_id(root, mc_version) {
-            let index_file = root.join("assets").join("indexes").join(format!("{id}.json"));
-            if index_file.exists() {
-                return Ok(id);
-            }
-        }
-    }
-
-    emit_game_progress(
-        app,
-        "vanilla",
-        format!("Запрос манифеста Minecraft {mc_version}…"),
-        22,
-        "active",
-        "Манифест",
-    );
-
     let client = build_download_client()?;
-    let manifest_bytes = download_bytes_with_retry(
-        &client,
-        "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
-        "Mojang manifest",
-    )
-    .await?;
-    let manifest: VersionManifestV2 =
-        serde_json::from_slice(&manifest_bytes).map_err(|e| format!("Invalid Mojang manifest JSON: {e}"))?;
 
-    let entry = manifest
-        .versions
-        .into_iter()
-        .find(|v| v.id == mc_version)
-        .ok_or_else(|| format!("Minecraft version {mc_version} not found in Mojang manifest"))?;
+    // Read existing version JSON if present and valid; otherwise fetch from Mojang manifest.
+    let raw_json = match fs::read_to_string(&version_json_path) {
+        Ok(existing) if serde_json::from_str::<VanillaVersionJson>(&existing).is_ok() => existing,
+        _ => {
+            emit_game_progress(
+                app,
+                "vanilla",
+                format!("Запрос манифеста Minecraft {mc_version}…"),
+                22,
+                "active",
+                "Манифест",
+            );
 
-    let raw_bytes = download_bytes_with_retry(&client, &entry.url, "Minecraft version JSON").await?;
-    let raw_json = String::from_utf8(raw_bytes).map_err(|e| format!("Invalid UTF-8 in version JSON: {e}"))?;
+            let manifest_bytes = download_bytes_with_retry(
+                &client,
+                "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
+                "Mojang manifest",
+            )
+            .await?;
+            let manifest: VersionManifestV2 = serde_json::from_slice(&manifest_bytes)
+                .map_err(|e| format!("Invalid Mojang manifest JSON: {e}"))?;
 
-    fs::create_dir_all(&version_dir).map_err(|e| e.to_string())?;
-    fs::write(&version_json_path, &raw_json).map_err(|e| e.to_string())?;
+            let entry = manifest
+                .versions
+                .into_iter()
+                .find(|v| v.id == mc_version)
+                .ok_or_else(|| format!("Minecraft version {mc_version} not found in Mojang manifest"))?;
+
+            let raw_bytes =
+                download_bytes_with_retry(&client, &entry.url, "Minecraft version JSON").await?;
+            let text = String::from_utf8(raw_bytes)
+                .map_err(|e| format!("Invalid UTF-8 in version JSON: {e}"))?;
+
+            fs::create_dir_all(&version_dir).map_err(|e| e.to_string())?;
+            fs::write(&version_json_path, &text).map_err(|e| e.to_string())?;
+            text
+        }
+    };
 
     let parsed: VanillaVersionJson = serde_json::from_str(&raw_json).map_err(|e| e.to_string())?;
 
-    if !client_jar_path.exists() {
+    if !file_matches_size(&client_jar_path, 0) {
         emit_game_progress(
             app,
             "vanilla",
@@ -533,7 +569,7 @@ async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> 
     let indexes_dir = root.join("assets").join("indexes");
     fs::create_dir_all(&indexes_dir).map_err(|e| e.to_string())?;
     let index_file = indexes_dir.join(format!("{}.json", parsed.asset_index.id));
-    if !index_file.exists() {
+    if !file_matches_size(&index_file, 0) {
         emit_game_progress(
             app,
             "vanilla",
@@ -545,14 +581,19 @@ async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> 
         download_to_path(&client, &parsed.asset_index.url, &index_file).await?;
     }
 
+    // Always verify every required library & native jar exists and matches expected size,
+    // even when version JSON, client jar, and asset index were already cached.
     let libraries_dir = root.join("libraries");
     let os_key = current_os_key();
     let mut missing_libs: Vec<(String, PathBuf, u64)> = Vec::new();
     for lib in parsed.libraries {
+        if !lib_rules_allow(lib.rules.as_deref()) {
+            continue;
+        }
         if let Some(downloads) = lib.downloads {
             if let Some(artifact) = downloads.artifact {
                 let target = libraries_dir.join(&artifact.path);
-                if !target.exists() {
+                if !file_matches_size(&target, artifact.size) {
                     missing_libs.push((artifact.url, target, artifact.size));
                 }
             }
@@ -561,7 +602,7 @@ async fn ensure_vanilla_base(app: &AppHandle, root: &Path, mc_version: &str) -> 
                     .replace("${arch}", if cfg!(target_pointer_width = "64") { "64" } else { "32" });
                 if let Some(native_art) = downloads.classifiers.as_ref().and_then(|c| c.get(&resolved_classifier)) {
                     let target = libraries_dir.join(&native_art.path);
-                    if !target.exists() {
+                    if !file_matches_size(&target, native_art.size) {
                         missing_libs.push((native_art.url.clone(), target, native_art.size));
                     }
                 }

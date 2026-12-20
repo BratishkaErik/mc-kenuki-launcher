@@ -1,4 +1,4 @@
-use crate::models::{data_dir, game_dir};
+use crate::models::{data_dir, instance_dir, load_config};
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
@@ -142,10 +142,15 @@ fn read_latest_crash_report(instance_dir: &Path) -> Option<String> {
 
 pub fn analyze_latest_crash_files(exit_code: i32) -> CrashDiagnosis {
     let mut combined = String::new();
-    if let Ok(instance_dir) = game_dir() {
-        if let Some(report) = read_latest_crash_report(&instance_dir) {
-            combined.push_str(&report);
-            combined.push('\n');
+    if let Some(slug) = load_config()
+        .selected_server_id
+        .filter(|s| !s.trim().is_empty())
+    {
+        if let Ok(dir) = instance_dir(&slug) {
+            if let Some(report) = read_latest_crash_report(&dir) {
+                combined.push_str(&report);
+                combined.push('\n');
+            }
         }
     }
     if let Ok(base_data) = data_dir() {

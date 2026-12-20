@@ -1,6 +1,6 @@
 use crate::models::{
-    emit_progress, game_dir, load_cached_manifest, load_cached_manifest_for, make_tasks,
-    save_cached_manifest_for, ActiveWorkerProgress, LauncherManifest, ProgressEvent,
+    emit_progress, instance_dir, loader_version_id, load_cached_manifest_for, load_config,
+    make_tasks, save_cached_manifest_for, ActiveWorkerProgress, LauncherManifest, ProgressEvent,
     SubTaskProgress, API_BASE_URL,
 };
 use sha2::{Digest, Sha256};
@@ -152,19 +152,29 @@ fn fallback_manifest_for(server_slug: &str, err: String) -> Result<(LauncherMani
 }
 
 pub fn has_offline_client() -> bool {
-    let Some(manifest) = load_cached_manifest() else {
+    let Some(server_slug) = load_config()
+        .selected_server_id
+        .filter(|s| !s.trim().is_empty())
+    else {
         return false;
     };
-    let Ok(root) = game_dir() else {
+    let Some(manifest) = load_cached_manifest_for(&server_slug) else {
+        return false;
+    };
+    let Ok(root) = instance_dir(&server_slug) else {
         return false;
     };
     let injector_ok = root.join("authlib-injector.jar").exists();
-    let neoforge_id = format!("neoforge-{}", manifest.neoforge_version);
-    let nf_json = root
+    let loader_id = loader_version_id(
+        &manifest.loader_type,
+        &manifest.minecraft_version,
+        &manifest.neoforge_version,
+    );
+    let version_json = root
         .join("versions")
-        .join(&neoforge_id)
-        .join(format!("{neoforge_id}.json"));
-    injector_ok && nf_json.exists()
+        .join(&loader_id)
+        .join(format!("{loader_id}.json"));
+    injector_ok && version_json.exists()
 }
 
 pub async fn sync_files(
