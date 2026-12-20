@@ -168,7 +168,9 @@ export function ServerDashboard({
       ? Boolean(status?.online ?? activeServer.online)
       : activeServer.online
     : Boolean(status?.online);
-  const players = isDefaultServer ? status?.players ?? [] : [];
+  const players = isDefaultServer
+    ? status?.players ?? activeServer?.players ?? []
+    : activeServer?.players ?? [];
   const totalOnline = isDefaultServer
     ? status?.playersOnline ?? activeServer?.playersOnline ?? 0
     : activeServer?.playersOnline ?? 0;

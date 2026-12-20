@@ -17,6 +17,11 @@ export interface LauncherServerSummary {
   isPublic: boolean;
   online: boolean;
   playersOnline: number;
+  players?: Array<{
+    uuid: string;
+    username: string;
+    skinUrl?: string | null;
+  }>;
   hasAccess: boolean;
   myRequestStatus: "PENDING" | "APPROVED" | "REJECTED" | null;
 }
