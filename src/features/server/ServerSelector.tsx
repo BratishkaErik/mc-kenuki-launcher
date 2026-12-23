@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { CheckCircle2, Clock, Loader2, Lock, Send, Server, X } from "lucide-react";
 import { Badge, Button } from "../../components/ui";
+import { SITE_URL } from "../../config";
 
 export interface LauncherServerSummary {
   id: string;
@@ -14,6 +16,8 @@ export interface LauncherServerSummary {
   javaVersion: number;
   connectAddress: string;
   mapUrl: string | null;
+  lifecycleStatus?: "LIVE" | "UPCOMING" | string | null;
+  launchLabel?: string | null;
   isPublic: boolean;
   online: boolean;
   playersOnline: number;
@@ -24,6 +28,21 @@ export interface LauncherServerSummary {
   }>;
   hasAccess: boolean;
   myRequestStatus: "PENDING" | "APPROVED" | "REJECTED" | null;
+}
+
+export function isUpcomingServer(srv: Pick<LauncherServerSummary, "lifecycleStatus">): boolean {
+  return srv.lifecycleStatus?.toUpperCase() === "UPCOMING";
+}
+
+export function sortServersLiveFirst(list: LauncherServerSummary[]): LauncherServerSummary[] {
+  const live = list.filter((s) => !isUpcomingServer(s));
+  const upcoming = list.filter((s) => isUpcomingServer(s));
+  return [...live, ...upcoming];
+}
+
+export function formatLaunchBadge(srv: Pick<LauncherServerSummary, "launchLabel">): string {
+  const label = srv.launchLabel?.trim();
+  return label ? `Запуск: ${label}` : "Скоро запуск";
 }
 
 interface ServerSelectorProps {
@@ -52,16 +71,17 @@ export function ServerSelector({ onServerChange }: ServerSelectorProps) {
         invoke<LauncherServerSummary[]>("fetch_servers"),
         invoke<string>("get_selected_server"),
       ]);
-      setServers(list);
-      const activeSlug =
-        saved && list.some((s) => s.slug === saved)
-          ? saved
-          : list[0]?.slug ?? "";
+      const sorted = sortServersLiveFirst(list);
+      setServers(sorted);
+      const savedIsSelectable =
+        saved && sorted.some((s) => s.slug === saved && !isUpcomingServer(s));
+      const firstSelectable = sorted.find((s) => !isUpcomingServer(s));
+      const activeSlug = savedIsSelectable ? saved : firstSelectable?.slug ?? "";
       setSelectedSlug(activeSlug);
       if (activeSlug && activeSlug !== saved) {
         void invoke("select_server", { serverSlug: activeSlug }).catch(() => {});
       }
-      const activeServer = list.find((s) => s.slug === activeSlug) ?? null;
+      const activeServer = sorted.find((s) => s.slug === activeSlug) ?? null;
       onServerChange?.(activeServer);
     } catch {
       // keep existing UI gracefully when offline
@@ -73,6 +93,7 @@ export function ServerSelector({ onServerChange }: ServerSelectorProps) {
   }, [load]);
 
   const handleSelect = async (srv: LauncherServerSummary) => {
+    if (isUpcomingServer(srv)) return;
     setSelectedSlug(srv.slug);
     setFeedback(null);
     setError(null);
@@ -108,14 +129,47 @@ export function ServerSelector({ onServerChange }: ServerSelectorProps) {
 
   if (servers.length === 0) return null;
 
-  const activeServer = servers.find((s) => s.slug === selectedSlug) ?? servers[0];
-  const isLocked = activeServer && !activeServer.isPublic && !activeServer.hasAccess;
+  const activeServer =
+    servers.find((s) => s.slug === selectedSlug && !isUpcomingServer(s)) ??
+    servers.find((s) => !isUpcomingServer(s)) ??
+    null;
+  const isLocked = Boolean(activeServer && !activeServer.isPublic && !activeServer.hasAccess);
 
   return (
     <div className="mb-3 flex flex-col gap-2">
       {/* Compact Server Switcher Strip */}
       <div className="flex flex-wrap items-center gap-1.5">
         {servers.map((srv) => {
+          const upcoming = isUpcomingServer(srv);
+          if (upcoming) {
+            return (
+              <div
+                key={srv.id}
+                aria-disabled="true"
+                className="flex items-center gap-2 rounded-[var(--radius-control)] border border-dashed border-[var(--border-subtle)] bg-[var(--control-bg)]/50 px-3 py-1.5 text-[12px] font-semibold text-[var(--text-secondary)]"
+              >
+                <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--status-warn-text)]" />
+                <span>{srv.name}</span>
+                <span className="rounded-full border border-amber-300/35 bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                  {formatLaunchBadge(srv)}
+                </span>
+                <span className="text-[11px] font-normal opacity-75">
+                  {LOADER_LABELS[srv.loaderType] || srv.loaderType} {srv.gameVersion}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void openUrl(`${SITE_URL}/servers/${encodeURIComponent(srv.slug)}`)
+                  }
+                  className="ml-0.5 inline-flex items-center gap-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--control-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-primary)] transition hover:bg-[var(--control-hover)]"
+                >
+                  <span>Подробнее</span>
+                  <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+            );
+          }
+
           const active = srv.slug === selectedSlug;
           return (
             <button
@@ -154,7 +208,7 @@ export function ServerSelector({ onServerChange }: ServerSelectorProps) {
       </div>
 
       {/* Private Server Locked Banner */}
-      {isLocked && (
+      {isLocked && activeServer && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[rgba(245,158,11,0.35)] bg-[rgba(245,158,11,0.1)] px-3.5 py-2 text-[12px]">
           <div className="flex items-center gap-2 text-[var(--text-primary)]">
             <Lock className="h-4 w-4 shrink-0 text-[var(--status-warn-text)]" />

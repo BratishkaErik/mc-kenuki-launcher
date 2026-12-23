@@ -21,7 +21,12 @@ import { LangCode } from "../../i18n";
 import { NewsItem, ServerStatus } from "../../types";
 import { formatNewsDate } from "../../utils/dateFormat";
 import { SkinHead } from "../auth/SkinHead";
-import type { LauncherServerSummary } from "./ServerSelector";
+import {
+  formatLaunchBadge,
+  isUpcomingServer,
+  sortServersLiveFirst,
+  type LauncherServerSummary,
+} from "./ServerSelector";
 
 const LOADER_LABELS: Record<string, string> = {
   NEOFORGE: "NeoForge",
@@ -91,7 +96,9 @@ export function ServerDashboard({
   onSelectNews,
 }: ServerDashboardProps) {
   const [localServers, setLocalServers] = useState<LauncherServerSummary[]>([]);
-  const servers = liveServers && liveServers.length > 0 ? liveServers : localServers;
+  const servers = sortServersLiveFirst(
+    liveServers && liveServers.length > 0 ? liveServers : localServers,
+  );
   const [selectedSlug, setSelectedSlug] = useState<string>("");
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
@@ -118,18 +125,19 @@ export function ServerDashboard({
     invoke<string>("get_selected_server")
       .then((saved) => {
         if (!active || servers.length === 0) return;
-        const activeSlug =
-          saved && servers.some((s) => s.slug === saved)
-            ? saved
-            : servers[0]?.slug ?? "";
+        const savedIsSelectable =
+          saved && servers.some((s) => s.slug === saved && !isUpcomingServer(s));
+        const firstSelectable = servers.find((s) => !isUpcomingServer(s));
+        const activeSlug = savedIsSelectable ? saved : firstSelectable?.slug ?? "";
         setSelectedSlug(activeSlug);
         if (activeSlug && activeSlug !== saved) {
           void invoke("select_server", { serverSlug: activeSlug }).catch(() => {});
         }
       })
       .catch(() => {
-        if (active && servers[0]) {
-          setSelectedSlug(servers[0].slug);
+        const firstSelectable = servers.find((s) => !isUpcomingServer(s));
+        if (active && firstSelectable) {
+          setSelectedSlug(firstSelectable.slug);
         }
       });
     return () => {
@@ -147,6 +155,7 @@ export function ServerDashboard({
   }, [selectorOpen]);
 
   const handleSelectServer = async (srv: LauncherServerSummary) => {
+    if (isUpcomingServer(srv)) return;
     setSelectedSlug(srv.slug);
     setSelectorOpen(false);
     setFeedback(null);
@@ -193,7 +202,10 @@ export function ServerDashboard({
     return () => window.clearInterval(id);
   }, [hasPendingAccessRequest, loadServers]);
 
-  const activeServer = servers.find((s) => s.slug === selectedSlug) ?? servers[0] ?? null;
+  const activeServer =
+    servers.find((s) => s.slug === selectedSlug && !isUpcomingServer(s)) ??
+    servers.find((s) => !isUpcomingServer(s)) ??
+    null;
   const isLocked = Boolean(activeServer && !activeServer.isPublic && !activeServer.hasAccess);
 
   const displayOnline = activeServer ? activeServer.online : Boolean(status?.online);
@@ -575,6 +587,55 @@ export function ServerDashboard({
 
             <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-2.5 overflow-y-auto py-1">
               {servers.map((srv) => {
+                if (isUpcomingServer(srv)) {
+                  return (
+                    <div
+                      key={srv.id}
+                      aria-disabled="true"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-white/20 bg-white/[0.04] px-4 py-3 text-left"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5 opacity-80">
+                        <span
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-300"
+                          title="Скоро запуск"
+                        >
+                          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate text-[13px] font-bold text-white/90">
+                              {srv.name}
+                            </span>
+                            <span className="rounded-full border border-amber-300/35 bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
+                              {formatLaunchBadge(srv)}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-white/55">
+                            {LOADER_LABELS[srv.loaderType] || srv.loaderType} {srv.gameVersion} · Java{" "}
+                            {srv.javaVersion}
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void openUrl(`${SITE_URL}/servers/${encodeURIComponent(srv.slug)}`)
+                        }
+                        className="group inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-[12px] font-semibold text-white transition hover:border-white/35 hover:bg-white/20 active:scale-[0.98]"
+                      >
+                        <span>Подробнее</span>
+                        <span
+                          aria-hidden="true"
+                          className="inline-block transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                        >
+                          ↗
+                        </span>
+                      </button>
+                    </div>
+                  );
+                }
+
                 const isSelected = srv.slug === selectedSlug;
                 const srvLocked = !srv.isPublic && !srv.hasAccess;
                 return (
