@@ -100,11 +100,25 @@ fn active_instance_dir() -> Result<std::path::PathBuf, String> {
         .selected_server_id
         .filter(|s| !s.trim().is_empty())
     {
+        let _ = models::migrate_legacy_instance_dir(&slug);
         return instance_dir(&slug);
     }
-    let path = data_dir()?.join("instances");
-    std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
-    Ok(path)
+    let instances_root = data_dir()?.join("instances");
+    if instances_root.is_dir() {
+        if let Ok(entries) = std::fs::read_dir(&instances_root) {
+            if let Some(existing_slug) = entries
+                .flatten()
+                .filter(|e| e.path().is_dir())
+                .filter_map(|e| e.file_name().into_string().ok())
+                .find(|name| !name.starts_with('.'))
+            {
+                let _ = models::migrate_legacy_instance_dir(&existing_slug);
+                return Ok(instances_root.join(existing_slug));
+            }
+        }
+    }
+    let _ = models::migrate_legacy_instance_dir("main");
+    instance_dir("main")
 }
 
 async fn resolve_server_slug() -> Result<String, String> {
@@ -126,6 +140,7 @@ async fn resolve_server_slug() -> Result<String, String> {
     let mut cfg = load_config();
     cfg.selected_server_id = Some(slug.clone());
     let _ = save_config(&cfg);
+    let _ = models::migrate_legacy_instance_dir(&slug);
     Ok(slug)
 }
 

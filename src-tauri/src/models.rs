@@ -227,10 +227,27 @@ pub fn data_dir() -> Result<PathBuf, String> {
     Ok(path)
 }
 
-pub fn game_dir() -> Result<PathBuf, String> {
-    let path = data_dir()?.join("instance");
-    std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
-    Ok(path)
+const LEGACY_PRESERVED_ENTRIES: &[&str] = &[
+    "options.txt",
+    "servers.dat",
+    "saves",
+    "screenshots",
+    "shaderpacks",
+    "resourcepacks",
+    "xaero",
+    "journeymap",
+];
+
+fn sanitize_slug(server_slug: &str) -> Result<String, String> {
+    let sanitized: String = server_slug
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect::<String>()
+        .to_lowercase();
+    if sanitized.is_empty() {
+        return Err("Invalid server slug".to_string());
+    }
+    Ok(sanitized)
 }
 
 pub fn loader_version_id(loader_type: &str, mc_version: &str, loader_version: &str) -> String {
@@ -244,17 +261,68 @@ pub fn loader_version_id(loader_type: &str, mc_version: &str, loader_version: &s
 }
 
 pub fn instance_dir(server_slug: &str) -> Result<PathBuf, String> {
-    let sanitized: String = server_slug
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
-        .collect::<String>()
-        .to_lowercase();
-    if sanitized.is_empty() {
-        return Err("Invalid server slug".to_string());
-    }
+    let sanitized = sanitize_slug(server_slug)?;
     let path = data_dir()?.join("instances").join(sanitized);
     std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
     Ok(path)
+}
+
+/// One-time, non-destructive migration of preserved user data (`options.txt`, `saves/`,
+/// `screenshots/`, `shaderpacks/`, `xaero/`, etc.) from the legacy single-instance
+/// `<data_dir>/instance/` folder into `<data_dir>/instances/<target_slug>/`.
+pub fn migrate_legacy_instance_dir(target_slug: &str) -> Result<bool, String> {
+    let base = data_dir()?;
+    migrate_legacy_instance_at(&base, target_slug)
+}
+
+pub(crate) fn migrate_legacy_instance_at(
+    base_data_dir: &std::path::Path,
+    target_slug: &str,
+) -> Result<bool, String> {
+    let sanitized = sanitize_slug(target_slug)?;
+    let instances_root = base_data_dir.join("instances");
+    let marker = instances_root.join(".legacy-migrated");
+    if marker.exists() {
+        return Ok(false);
+    }
+
+    let legacy = base_data_dir.join("instance");
+    if !legacy.is_dir() {
+        return Ok(false);
+    }
+
+    let target = instances_root.join(sanitized);
+    std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
+
+    let mut migrated_any = false;
+    for entry in LEGACY_PRESERVED_ENTRIES {
+        let src = legacy.join(entry);
+        let dst = target.join(entry);
+        if src.exists() && !dst.exists() {
+            copy_entry_recursive(&src, &dst)?;
+            migrated_any = true;
+        }
+    }
+
+    std::fs::write(&marker, "1").map_err(|e| e.to_string())?;
+    Ok(migrated_any)
+}
+
+fn copy_entry_recursive(src: &std::path::Path, dst: &std::path::Path) -> Result<(), String> {
+    if src.is_dir() {
+        std::fs::create_dir_all(dst).map_err(|e| e.to_string())?;
+        for entry in std::fs::read_dir(src).map_err(|e| e.to_string())? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let child_dst = dst.join(entry.file_name());
+            copy_entry_recursive(&entry.path(), &child_dst)?;
+        }
+    } else if src.is_file() {
+        if let Some(parent) = dst.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        std::fs::copy(src, dst).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 pub fn load_config() -> LauncherConfig {
@@ -300,4 +368,53 @@ pub fn load_cached_manifest_for(server_slug: &str) -> Option<LauncherManifest> {
     let file = data_dir().ok()?.join(format!("cached-manifest-{slug}.json"));
     let raw = std::fs::read_to_string(file).ok()?;
     serde_json::from_str(&raw).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_test_dir(label: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("kenuki-launcher-test-{label}-{nanos}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn migrates_legacy_preserved_data_without_overwriting_and_is_idempotent() {
+        let base = temp_test_dir("migrate");
+        let legacy = base.join("instance");
+        let shots = legacy.join("screenshots");
+        let mods = legacy.join("mods");
+        std::fs::create_dir_all(&shots).unwrap();
+        std::fs::create_dir_all(&mods).unwrap();
+        std::fs::write(legacy.join("options.txt"), "fov:90").unwrap();
+        std::fs::write(shots.join("s1.png"), "png-data").unwrap();
+        std::fs::write(mods.join("old-mod.jar"), "old-jar").unwrap();
+
+        // Pre-existing servers.dat in target must NOT be overwritten
+        let target = base.join("instances").join("main");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::write(target.join("servers.dat"), "new-data").unwrap();
+        std::fs::write(legacy.join("servers.dat"), "old-data").unwrap();
+
+        let migrated = migrate_legacy_instance_at(&base, "main").unwrap();
+        assert!(migrated);
+        assert_eq!(std::fs::read_to_string(target.join("options.txt")).unwrap(), "fov:90");
+        assert_eq!(std::fs::read_to_string(target.join("screenshots").join("s1.png")).unwrap(), "png-data");
+        assert_eq!(std::fs::read_to_string(target.join("servers.dat")).unwrap(), "new-data");
+        assert!(!target.join("mods").exists(), "legacy mods/ must not be copied");
+
+        // Second run is a no-op because of marker
+        std::fs::write(legacy.join("xaero.txt"), "ignored").unwrap();
+        let migrated_again = migrate_legacy_instance_at(&base, "main").unwrap();
+        assert!(!migrated_again);
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }
