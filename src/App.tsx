@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { KenukiLogo } from "./components/KenukiLogo";
 import { OverlaySheet, runScreenTransition } from "./components/ui";
 import { useAuth } from "./features/auth/useAuth";
 import { LoginView } from "./features/auth/LoginView";
@@ -386,18 +387,12 @@ export default function App() {
               <motion.div
                 animate={{ scale: [1, 1.05, 1] }}
                 transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
-                className="grid h-[76px] w-[76px] place-items-center rounded-[20px] p-2.5"
-                style={{
-                  background:
-                    "linear-gradient(135deg, rgba(var(--accent-rgb), 0.18), rgba(var(--accent2-rgb), 0.12))",
-                  border: "1.5px solid rgba(var(--accent-rgb), 0.45)",
-                  boxShadow: "0 18px 42px -10px rgba(var(--accent-rgb), 0.5)",
-                }}
+                className="grid h-[76px] w-[76px] place-items-center"
               >
-                <img
-                  src="/icon.png"
-                  alt="KenukiMC"
-                  className="h-full w-full rounded-xl object-contain"
+                <KenukiLogo
+                  variant="squircle"
+                  decorative
+                  className="h-[76px] w-[76px] drop-shadow-[0_18px_42px_rgba(var(--accent-rgb),0.45)]"
                 />
               </motion.div>
 

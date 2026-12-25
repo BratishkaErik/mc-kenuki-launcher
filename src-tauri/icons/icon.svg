@@ -1,35 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
-    <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0d111a"/>
-      <stop offset="100%" stop-color="#07090e"/>
+    <linearGradient id="sqBg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141122"/>
+      <stop offset="100%" stop-color="#070910"/>
     </linearGradient>
-    <linearGradient id="edgeGrad" x1="96" y1="76" x2="416" y2="436" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="100%" stop-color="#06b6d4"/>
+    <radialGradient id="sqGlow" cx="50%" cy="50%" r="54%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="kcMetal" x1="0" y1="120" x2="0" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
     </linearGradient>
-    <linearGradient id="topFace" x1="256" y1="76" x2="256" y2="256" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#10b981" stop-opacity="0.34"/>
-      <stop offset="100%" stop-color="#10b981" stop-opacity="0.14"/>
+    <linearGradient id="kcAccent" x1="100" y1="130" x2="410" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#ec4899"/>
     </linearGradient>
-    <linearGradient id="rightFace" x1="256" y1="256" x2="412" y2="346" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.10"/>
-    </linearGradient>
+    <filter id="kcGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
   </defs>
 
-  <!-- Rounded dark squircle -->
-  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bgGrad)" stroke="#1e293b" stroke-width="6"/>
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#sqBg)" stroke="#a855f7" stroke-opacity="0.42" stroke-width="8"/>
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#sqGlow)"/>
 
-  <!-- Isometric cube -->
-  <path d="M256 84L408 172V348L256 436L104 348V172L256 84Z" fill="#111520"/>
-  <path d="M256 84L408 172L256 260L104 172L256 84Z" fill="url(#topFace)"/>
-  <path d="M256 260V436L408 348V172L256 260Z" fill="url(#rightFace)"/>
-
-  <!-- Crisp geometric edges -->
-  <path d="M256 84L408 172V348L256 436L104 348V172L256 84Z" stroke="url(#edgeGrad)" stroke-width="14" stroke-linejoin="round"/>
-  <path d="M256 260L104 172M256 260L408 172M256 260V436" stroke="url(#edgeGrad)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-
-  <!-- Minimalist center diamond accent -->
-  <path d="M256 226L286 244V276L256 294L226 276V244L256 226Z" fill="#090b10" stroke="#10b981" stroke-width="8" stroke-linejoin="round"/>
+  <g transform="translate(256,256) scale(1.24) translate(-256,-256)">
+    <path d="M373 186L360 201L316 201L311 210L307 211L289 228L289 218L297 210L297 206L301 200L317 191L332 191L313 189L338 189L343 187L343 185L351 183Z M206 187L205 203L192 219L175 235L171 232L161 232L175 217L178 210L184 204L186 205L200 189Z M145 214L146 238L137 246L134 230L137 221Z M236 220L216 251L216 261L234 288L233 290L201 255L232 222Z M294 234L296 234L296 260L298 262L298 266L296 266L296 290L301 295L303 294L303 297L306 297L306 300L315 306L317 311L357 311L351 319L342 319L340 321L312 319L306 316L293 302L294 298L289 294L289 288L287 289L287 277L285 287L285 250L287 260L289 239L294 236Z M173 292L187 292L191 293L195 298L197 297L207 308L206 310L210 315L209 317L215 323L215 330L204 327L195 317L192 317Z M385 296L385 312L366 332L348 332L350 330L362 329L382 309L383 298Z M145 308L146 335L137 343L137 331L134 323L137 315Z" fill="url(#kcAccent)" filter="url(#kcGlow)"/>
+    <path d="M372 187L360 200L316 200L290 227L290 218L292 215L314 193L338 193L344 186Z M206 188L206 197L175 231L162 232L188 202L201 189Z M145 215L145 238L137 245L137 222Z M230 227L213 254L213 258L230 283L229 285L202 255Z M294 235L296 257L295 290L316 312L356 312L351 318L313 319L290 294L289 251L290 239Z M174 293L187 293L214 322L215 329L204 326Z M385 297L385 312L366 332L348 332L350 330L358 331L357 329L362 329L382 309L383 298Z M145 309L145 335L138 341L137 316Z" fill="#f5d0fe" opacity="0.9"/>
+    <path d="M306 131L208 235L208 237L193 251L190 257L307 382L208 349L187 326L216 335L240 345L243 344L219 332L220 322L188 288L167 288L164 283L162 283L133 313L133 348L102 379L102 293L157 236L176 236L210 199L210 185L236 170L232 170L190 188L187 188L187 186L208 164Z M133 159L104 188L102 188L102 158Z M400 158L378 182L342 182L336 189L311 189L285 216L285 233L256 261L256 204L301 158Z M145 159L145 208L133 219L133 251L104 281L102 281L102 201Z M410 161L410 189L370 229L370 200Z M410 321L378 352L378 354L300 354L256 307L256 272L261 269L262 266L285 244L285 295L310 320L311 323L354 323L354 321L370 306L370 283L410 283Z M410 333L410 354L389 354Z" fill="url(#kcMetal)" fill-rule="evenodd"/>
+    <path d="M302 133L290 142L185 256L189 256L203 270L306 381L292 371L285 371L210 346L199 333L189 327L244 347L247 346L223 330L223 319L190 284L169 284L163 277L129 311L129 340L131 345L132 333L132 347L129 346L106 369L103 377L103 311L104 329L106 317L106 294L103 293L156 237L176 236L211 199L211 187L213 198L214 186L221 182L222 178L239 169L236 168L199 179L190 187L188 186L207 165Z M132 159L123 162L105 181L103 187L103 166L104 174L106 172L106 161L103 158Z M399 158L391 162L376 178L341 178L335 185L310 185L282 214L282 231L261 250L257 259L257 228L259 235L260 226L260 206L257 204L301 158Z M143 161L142 203L145 194L145 207L141 205L129 218L130 248L106 272L103 280L103 222L104 240L106 230L106 202L103 200Z M409 162L406 169L407 180L409 174L409 188L406 187L373 220L370 228L370 210L371 217L373 217L373 202L371 200Z M409 320L405 319L376 350L302 350L261 305L257 306L257 275L259 288L259 274L257 272L285 245L282 251L282 296L284 295L285 275L285 296L311 323L354 323L370 307L370 298L371 306L373 306L374 287L370 283L409 283L406 286L406 307L408 314L409 302Z M346 332L366 332L385 312L385 295L383 295L382 309L362 329L347 330Z" fill="#ffffff" fill-rule="evenodd" opacity="0.72"/>
+  </g>
 </svg>

@@ -1,0 +1,134 @@
+/* KenukiMC Brand Logo — Adaptive Metallic Facets & Staggered Shutter Fold */
+
+:root,
+[data-theme="dark"] {
+  --logo-metal-top: #ffffff;
+  --logo-metal-mid: #e2e8f0;
+  --logo-metal-bot: #cbd5e1;
+  --logo-metal-hi: #ffffff;
+  --logo-metal-hi-opacity: 0.72;
+  --logo-accent-a: var(--accent);
+  --logo-accent-b: var(--accent-2);
+  --logo-accent-core: color-mix(in srgb, var(--accent) 32%, #ffffff);
+  --logo-glow-opacity: 0.96;
+  --logo-core-opacity: 0.88;
+}
+
+[data-theme="light"] {
+  --logo-metal-top: #334155;
+  --logo-metal-mid: #1e293b;
+  --logo-metal-bot: #0f172a;
+  --logo-metal-hi: #475569;
+  --logo-metal-hi-opacity: 0.55;
+  --logo-accent-a: var(--accent);
+  --logo-accent-b: var(--accent-2);
+  --logo-accent-core: color-mix(in srgb, var(--accent) 42%, #ffffff);
+  --logo-glow-opacity: 0.92;
+  --logo-core-opacity: 0.78;
+}
+
+/* Wordmark Staggered Mechanical Shutter Choreography */
+.kmc-wordmark {
+  overflow: visible;
+  user-select: none;
+}
+
+.kmc-letter {
+  transform-box: view-box;
+  will-change: transform, opacity;
+}
+
+.kmc-letter[data-l="K"] { transform-origin: 95px 110px; }
+.kmc-letter[data-l="e"] { transform-origin: 156px 116px; }
+.kmc-letter[data-l="n"] { transform-origin: 220px 124px; }
+.kmc-letter[data-l="u"] { transform-origin: 294px 116px; }
+.kmc-letter[data-l="k"] { transform-origin: 364px 95px; }
+.kmc-letter[data-l="i"] { transform-origin: 408px 103px; }
+.kmc-letter[data-l="M"] { transform-origin: 473px 110px; }
+.kmc-letter[data-l="C"] { transform-origin: 588px 110px; }
+
+.kmc-wordmark .kmc-letter[data-l="K"],
+.kmc-wordmark .kmc-letter[data-l="C"] {
+  transition: transform 520ms cubic-bezier(0.25, 1.15, 0.45, 1);
+}
+
+.kmc-wordmark .kmc-mid {
+  transition:
+    transform 320ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 250ms ease;
+}
+
+/* Collapse: middle letters fold sequentially from center outward (u,k -> n,i -> e,M) */
+.kmc-wordmark[data-compact="true"] .kmc-letter[data-l="u"] {
+  transition-delay: 0ms;
+  transform: translate(0px, -18px) scale(0.85, 0.12);
+  opacity: 0;
+}
+.kmc-wordmark[data-compact="true"] .kmc-letter[data-l="k"] {
+  transition-delay: 32ms;
+  transform: translate(0px, 18px) scale(0.85, 0.12);
+  opacity: 0;
+}
+.kmc-wordmark[data-compact="true"] .kmc-letter[data-l="n"] {
+  transition-delay: 64ms;
+  transform: translate(0px, -18px) scale(0.85, 0.12);
+  opacity: 0;
+}
+.kmc-wordmark[data-compact="true"] .kmc-letter[data-l="i"] {
+  transition-delay: 96ms;
+  transform: translate(0px, 18px) scale(0.85, 0.12);
+  opacity: 0;
+}
+.kmc-wordmark[data-compact="true"] .kmc-letter[data-l="e"] {
+  transition-delay: 128ms;
+  transform: translate(0px, -18px) scale(0.85, 0.12);
+  opacity: 0;
+}
+.kmc-wordmark[data-compact="true"] .kmc-letter[data-l="M"] {
+  transition-delay: 156ms;
+  transform: translate(0px, 18px) scale(0.85, 0.12);
+  opacity: 0;
+}
+
+/* Center-aligned docking (Login) */
+.kmc-wordmark[data-align="center"][data-compact="true"] .kmc-letter[data-l="K"] {
+  transition-delay: 115ms;
+  transform: translate(193px, 0px);
+}
+.kmc-wordmark[data-align="center"][data-compact="true"] .kmc-letter[data-l="C"] {
+  transition-delay: 115ms;
+  transform: translate(-198px, 0px) scale(1.06);
+}
+
+/* Left-aligned docking (Titlebar) */
+.kmc-wordmark[data-align="left"][data-compact="true"] .kmc-letter[data-l="K"] {
+  transition-delay: 115ms;
+  transform: translate(0px, 0px);
+}
+.kmc-wordmark[data-align="left"][data-compact="true"] .kmc-letter[data-l="C"] {
+  transition-delay: 115ms;
+  transform: translate(-391px, 0px) scale(1.06);
+}
+
+/* Expand: K & C open immediately, then e -> n -> u -> k -> i -> M cascade out */
+.kmc-wordmark[data-compact="false"] .kmc-letter[data-l="K"],
+.kmc-wordmark[data-compact="false"] .kmc-letter[data-l="C"] { transition-delay: 0ms; }
+.kmc-wordmark[data-compact="false"] .kmc-letter[data-l="e"] { transition-delay: 85ms; }
+.kmc-wordmark[data-compact="false"] .kmc-letter[data-l="n"] { transition-delay: 120ms; }
+.kmc-wordmark[data-compact="false"] .kmc-letter[data-l="u"] { transition-delay: 155ms; }
+.kmc-wordmark[data-compact="false"] .kmc-letter[data-l="k"] { transition-delay: 190ms; }
+.kmc-wordmark[data-compact="false"] .kmc-letter[data-l="i"] { transition-delay: 225ms; }
+.kmc-wordmark[data-compact="false"] .kmc-letter[data-l="M"] { transition-delay: 260ms; }
+
+.kmc-dock-slot {
+  transition: width 520ms cubic-bezier(0.25, 1.15, 0.45, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kmc-wordmark .kmc-letter,
+  .kmc-wordmark .kmc-mid,
+  .kmc-dock-slot {
+    transition-duration: 120ms !important;
+    transition-delay: 0ms !important;
+  }
+}

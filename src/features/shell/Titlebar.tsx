@@ -4,6 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { ArrowDownToLine, ArrowLeft, ChevronDown, ExternalLink, Globe, LogOut, Minus, Settings, User, X } from "lucide-react";
 import { motion } from "motion/react";
 import { ActionMenu, ActionMenuItem, AnchoredPopover, Button, useMultiClick } from "../../components/ui";
+import { KenukiLogo } from "../../components/KenukiLogo";
 import { PROFILE_URL } from "../../config";
 import { LANGUAGE_OPTIONS, LangCode } from "../../i18n";
 import { LauncherSession, LauncherUpdateInfo } from "../../types";
@@ -57,7 +58,8 @@ export function Titlebar({
   onInstallUpdate,
 }: TitlebarProps) {
   const [updateOpen, setUpdateOpen] = useState(false);
-  const [cubeSpins, setCubeSpins] = useState(0);
+  const [logoCompact, setLogoCompact] = useState(false);
+  const [easterPulse, setEasterPulse] = useState(0);
   const [easterText, setEasterText] = useState<string | null>(null);
   const easterTimerRef = useRef<number | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -85,13 +87,18 @@ export function Titlebar({
     };
   }, []);
 
-  const handleLogoClick = useMultiClick(5, 1400, () => {
-    setCubeSpins((s) => s + 1);
+  const triggerEasterEgg = useMultiClick(5, 1400, () => {
+    setEasterPulse((n) => n + 1);
     const quote = EASTER_QUOTES[Math.floor(Math.random() * EASTER_QUOTES.length)];
     setEasterText(quote);
     if (easterTimerRef.current !== null) window.clearTimeout(easterTimerRef.current);
-    easterTimerRef.current = window.setTimeout(() => setEasterText(null), 2400);
+    easterTimerRef.current = window.setTimeout(() => setEasterText(null), 2600);
   });
+
+  const handleLogoClick = () => {
+    setLogoCompact((prev) => !prev);
+    triggerEasterEgg();
+  };
 
   const currentLangLabel = LANGUAGE_OPTIONS.find((l) => l.code === lang)?.label ?? "English";
 
@@ -111,6 +118,8 @@ export function Titlebar({
     }
   };
 
+  const effectiveCompact = easterText !== null || logoCompact;
+
   return (
     <header
       data-tauri-drag-region
@@ -129,30 +138,42 @@ export function Titlebar({
             <span>{labels.backToLaunch}</span>
           </Button>
         ) : (
-          <div data-tauri-drag-region className="flex items-center gap-3">
+          <div data-tauri-drag-region className="flex items-center gap-2.5">
             <motion.button
               type="button"
               onClick={handleLogoClick}
-              whileHover={{ rotate: [0, -8, 6, 0] }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              className="grid shrink-0 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              key={easterPulse}
+              initial={easterPulse > 0 ? { scale: 0.9 } : false}
+              animate={{ scale: 1 }}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.96 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="flex shrink-0 cursor-pointer items-center rounded-lg py-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               aria-label="KenukiMC"
             >
-              <motion.span
-                animate={{ rotate: cubeSpins * 360 }}
-                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                className="grid place-items-center"
+              <span
+                className={`kmc-dock-slot flex h-[28px] items-center overflow-visible ${
+                  effectiveCompact ? "w-[36px]" : "w-[92px]"
+                }`}
               >
-                <img
-                  src="/icon.png"
-                  alt="KenukiMC"
-                  className="h-[26px] w-[26px] rounded-lg object-cover shadow-sm"
+                <KenukiLogo
+                  variant="wordmark"
+                  align="left"
+                  compact={effectiveCompact}
+                  className="h-[28px] w-[84px] shrink-0"
                 />
-              </motion.span>
+              </span>
             </motion.button>
-            <span className="text-[14px] font-bold tracking-tight text-[var(--text-primary)]">
-              {easterText ?? "KenukiMC"}
-            </span>
+            {easterText && (
+              <motion.span
+                initial={{ opacity: 0, x: -6 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="text-[12px] font-semibold tracking-tight text-[var(--accent-text)]"
+              >
+                {easterText}
+              </motion.span>
+            )}
           </div>
         )}
       </div>

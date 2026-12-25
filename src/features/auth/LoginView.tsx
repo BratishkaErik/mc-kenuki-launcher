@@ -1,8 +1,9 @@
+import { useEffect, useState } from "react";
 import { LogIn } from "lucide-react";
 import { motion } from "motion/react";
+import { KenukiLogo } from "../../components/KenukiLogo";
 import { Button } from "../../components/ui/Button";
 import { ServerStatus } from "../../types";
-import { BlueprintCubeCanvas } from "./BlueprintCubeCanvas";
 
 interface LoginViewProps {
   busy: boolean;
@@ -28,27 +29,39 @@ export function LoginView({
   onLogin,
   onCancel,
 }: LoginViewProps) {
+  const [logoCompact, setLogoCompact] = useState(true);
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) {
+      setLogoCompact(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setLogoCompact(false), 200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <section className="flex flex-1 flex-col items-center justify-center gap-4 pb-3 text-center">
-      {/* 3D Canvas Blueprint Cube morphing into the KenukiMC icon */}
-      <div className="relative grid h-[68px] w-[68px] shrink-0 place-items-center">
-        <BlueprintCubeCanvas />
-
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.28, delay: 0.34, ease: [0.16, 1, 0.3, 1] }}
-          className="grid h-[68px] w-[68px] place-items-center rounded-[18px] p-2"
-          style={{
-            background:
-              "linear-gradient(135deg, rgba(var(--accent-rgb), 0.18), rgba(var(--accent2-rgb), 0.12))",
-            border: "1.5px solid rgba(var(--accent-rgb), 0.45)",
-            boxShadow: "0 14px 36px -10px rgba(var(--accent-rgb), 0.45)",
-          }}
-        >
-          <img src="/icon.png" alt="KenukiMC" className="h-full w-full rounded-xl object-contain" />
-        </motion.div>
-      </div>
+      {/* Animated KenukiMC logo unfolding from KC via Staggered Shutter Fold */}
+      <motion.button
+        type="button"
+        onClick={() => setLogoCompact((prev) => !prev)}
+        initial={{ scale: 0.92, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+        aria-label={logoCompact ? "Expand KenukiMC logo" : "Collapse KenukiMC logo to KC"}
+        className="relative flex w-full max-w-[280px] shrink-0 cursor-pointer items-center justify-center rounded-2xl px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]"
+      >
+        <KenukiLogo
+          variant="wordmark"
+          align="center"
+          compact={logoCompact}
+          className="h-auto w-full drop-shadow-[0_12px_30px_rgba(var(--accent-rgb),0.28)]"
+        />
+      </motion.button>
 
       {/* Fixed-height layout slots prevent any vertical jiggle during entrance */}
       <motion.h1
