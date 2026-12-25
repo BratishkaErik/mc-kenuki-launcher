@@ -43,7 +43,8 @@
       "nsis": {
         "languages": ["Russian", "English"],
         "displayLanguageSelector": true,
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "./windows/hooks.nsh"
       }
     },
     "icon": [
